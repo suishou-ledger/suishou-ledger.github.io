@@ -566,7 +566,7 @@ function drawSet(){
  const hasK=setP==='c'||setP==='q'&&setQ==='own';$('setK').hidden=!hasK;$('setK').textContent=catK==='out'?'支出':'收入';$('setK').dataset.k=catK;$('setK').setAttribute('aria-label',`目前設定${catK==='out'?'支出':'收入'}，按一下改成${catK==='out'?'收入':'支出'}`);
  theme();
  const cu=noB()?null:curB().id;
- $('books').innerHTML=books().map(b=>`<div class="bk ${b.id===cu?'on':b.h?'off':''}">${b.h?'<span></span>':`<label class="ck"><input type="checkbox" data-o="${esc(b.id)}" ${b.o===false?'':'checked'} aria-label="記帳時可以選${esc(b.n)}"></label>`}${seal(b)}<span><b>${esc(b.n)}</b><small>${esc(b.mem.length?['我',...b.mem].join('、'):'只有我')}${b.note||(b.h?'（已封存）':'')}</small></span>${b.id===cu?'<em>使用中</em>':b.h?'<span></span>':`<button data-u="${esc(b.id)}">切換</button>`}<button data-e="${esc(b.id)}" aria-label="修改${esc(b.n)}">修改</button></div>`).join('');
+ {const f=document.activeElement,k=f?.name==='bkd'?f.dataset.u:null;$('books').innerHTML=books().map(b=>`<div class="bk ${b.id===cu?'on':b.h?'off':''}">${b.h?'<span></span>':`<label class="ck"><input type="checkbox" data-o="${esc(b.id)}" ${b.o===false?'':'checked'} aria-label="${esc(b.n)}，選單出現"></label>`}${seal(b)}<span><b>${esc(b.n)}</b><small>${esc(b.mem.length?['我',...b.mem].join('、'):'只有我')}${b.note||(b.h?'（已封存）':'')}</small></span>${b.h?'<span></span>':`<label class="ck"><input type="radio" name="bkd" data-u="${esc(b.id)}" ${b.id===cu?'checked':''} aria-label="${esc(b.n)}，設為常用預設"></label>`}<button data-e="${esc(b.id)}" aria-label="修改${esc(b.n)}">修改</button></div>`).join('');if(k)[...document.getElementsByName('bkd')].find(x=>x.dataset.u===k)?.focus()}
  $('accR').innerHTML=`<button class="arow" data-s="me"><span class="who">${ava('width:44px;height:44px;border-radius:16px;font-size:19px')}<span><b>${esc(me().n)}</b><br><span class="mu">${esc(cloud.email)}</span></span></span><span>帳號管理</span></button><button class="arow" data-s="split"><span>拆帳</span><span>打開</span></button><button class="arow" data-s="bin"><span>最近刪除</span><span>${binL().length} 筆</span></button>${cloud.admin()?`<button class="arow" data-s="ad"><span>管理使用者</span><span>${cloud.asks()?cloud.asks()+' 個申請':'查看'}</span></button>`:''}<a class="arow" href="privacy.html"><span>隱私說明</span><span>查看</span></a><button class="arow" data-s="out"><span>登出</span></button>`;
  $('tint').checked=!!set.tint;
  const cs=cats(catK);
@@ -1020,6 +1020,13 @@ ACC.bk=()=>{
  `<section class="card">${xRow(i.own?'名稱、圖示和我出的比例':'我出的比例',xBtn('name','修改'))}${x.g&&i.ok?xRow('變更紀錄',xBtn('log','查看'),'誰記了、改了、刪了什麼')+xRow('下載這本帳',xBtn('csv','下載'),'Excel 和 Numbers 都能開'):''}</section>`+
  (x.g?`<section class="card" style="margin-bottom:28px">${i.own?`${i.mem.length>1?xRow('轉交建立者',xBtn('own','選成員'),'離開帳本前要先轉交'):''}${xRow(i.arch?'取消封存':'封存',xBtn(i.arch?'open':'arch',i.arch?'取消封存':'封存'),i.arch?'大家又能繼續記':'留著看，但不能再記')}${xRow('刪除帳本',xBtn('gone','刪除','del'),'7 天內可以救回')}`:xRow('離開帳本',xBtn('leave','離開','del'),'你記過的帳會留給其他成員')}</section>`:(n=>`<section class="card" style="margin-bottom:28px">${x.h?xRow('取消封存',xBtn('lopen','取消封存'),'又能繼續記'):n?xRow('封存帳本',xBtn('ldel','封存'),`裡面有 ${n} 筆帳，不能刪除。封存後不會再列出來，帳都還在`):xRow('刪除帳本',xBtn('ldel','刪除','del'),'裡面沒有帳，刪除後不能救回')}</section>`)(usedN(x))));
 };
+on('books','change',async e=>{const u=e.target.dataset.u;if(!u)return;if(!can())return drawSet();bkW=null;bkF=null;
+ if(await saveS({book:u,...(book(u).o===false?{books:books().map(x=>x.id===u?{...x,o:true}:x)}:{})}))toast('沒特別選時，會記到'+book(u).n);else drawSet()});
+on('bkI','click',()=>{const A={s:'家',c:1},B={s:'友',c:4},ck=v=>`<span class="ck"><input type="checkbox" tabindex="-1" ${v?'checked':''}></span>`,rd=v=>`<span class="ck"><input type="radio" tabindex="-1" ${v?'checked':''}></span>`,
+ row=(on,l,s,n,r)=>`<div class="bk ${on?'on':''}" aria-hidden="true">${l}${seal(s)}<span><b>${n}</b></span>${r}</div>`;
+ dialog('共同帳本怎麼選',`<div class="hw"><h3>選單出現：記帳時能不能選</h3>${row(0,ck(1),A,'家庭帳單','')}${row(0,ck(0),B,'朋友對帳單','')}<p class="mu">沒打勾的，記帳時選單裡看不到。很少用的就不要勾。都不勾，就只記個人的帳。</p></div>
+ <div class="hw"><h3>常用預設：平常自動記到哪一本</h3>${row(1,'<span></span>',A,'家庭帳單',rd(1))}${row(0,'<span></span>',B,'朋友對帳單',rd(0))}<p class="mu">圓點只能選一本。打開「加入共同」時，會自動選好這一本。其他本要記帳時自己改選。</p></div>
+ <div class="hw"><h3>記帳時改選：只有這一筆</h3><div class="hwt" aria-hidden="true"><span>晚餐 500</span><span>記到 朋友對帳單</span></div><p class="mu">今天跟朋友吃飯，就在記帳時改選。下一筆會自動回到常用預設。</p></div>`,[],async()=>{},'知道了');$('dA').querySelector('[data-x]').hidden=true;$('dlg').scrollTop=0});
 const usedN=x=>all().filter(e=>e.sh&&book(e.b).id===x.id).length;
 const logT=r=>{const n=e=>e?`「${esc(e.n||cat(e.c).n)}」`:'一筆帳',b=esc(r.by),w=esc(r.who),a=r.now,o=r.old,ch=[];
  if(r.kind==='edit'&&a&&o){if(o.a!==a.a)ch.push(`${money(o.a)} 元改成 ${money(a.a)} 元`);if(o.n!==a.n)ch.push(`原本叫「${esc(o.n)}」`);if(o.d!==a.d)ch.push(`日期 ${dl8(o.d)} 改成 ${dl8(a.d)}`);if(o.c!==a.c)ch.push(`分類改成${esc(cat(a.c).n)}`);if(!ch.length)ch.push('改了其他內容')}
@@ -1076,7 +1083,7 @@ async function onG(b){
  if(g==='lopen')return go(async()=>{await putS({books:books().map(b=>b.id===x.id?{...b,h:false}:b)});gSay('已取消封存。')});
  if(g==='ldel'){const n=usedN(x);
   if(openB().length<2)return gSay('至少要留一本共同帳本。不想用的話，回到清單把它的勾取消就好。',true);
-  if(!noB()&&curB().id===x.id)return gSay('這本正在使用中。先回到清單，在別本按「切換」，再回來'+(n?'封存':'刪除')+'。',true);
+  if(!noB()&&curB().id===x.id)return gSay('這本正在使用中。先回到清單，把別本設成「常用預設」，再回來'+(n?'封存':'刪除')+'。',true);
   return sure(n?'封存帳本':'刪除帳本',n?`「${esc(x.n)}」裡的 ${n} 筆帳都會留著，之後可以取消封存。`:`「${esc(x.n)}」裡面沒有帳，刪除後不能救回。`,n?'封存':'刪除',()=>putS({books:n?books().map(b=>b.id===x.id?{...b,h:true}:b):books().filter(b=>b.id!==x.id)}),()=>{if(bkW===x.id)bkW=null;$('acc').close();toast(n?`已封存，裡面 ${n} 筆帳都還在`:'已刪除 '+x.n)})}
  if(g==='log'){gL=null;goAcc('lg');return go(async()=>{gL=await cloud.log(gB);gDraw()})}
  if(g==='csv')return go(async()=>{const l=cloud.list(gB);if(!l.length)return gSay('裡面還沒有帳。',true);await csvOf(l,x.n);gSay(`已下載 ${l.length} 筆。`)});
