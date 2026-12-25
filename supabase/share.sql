@@ -357,6 +357,23 @@ language sql security definer set search_path = '' as $$
   delete from public.group_copies c where c.gid = p_gid and c.uid = public.lg__me();
 $$;
 
+-- 還沒開通的人自己申請。p_send = false 只看目前狀態
+create or replace function public.lg_ask(p_send boolean) returns text
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := auth.uid(); m text := public.lg__mail();
+begin
+  if u is null or m is null or coalesce((select auth.jwt()) -> 'app_metadata' ->> 'provider', '') <> 'google' then raise exception 'no access'; end if;
+  if public.is_allowed() then return 'ok'; end if;
+  if exists (select 1 from public.allowed a where a.email = m and a.off) then return 'no'; end if;
+  if exists (select 1 from public.requests r where r.email = m) then
+    return (select case when r.no then 'no' else 'ask' end from public.requests r where r.email = m); end if;
+  if not p_send then return 'new'; end if;
+  lock table public.requests in share row exclusive mode;
+  if (select count(*) from public.requests r where r.by_uid not in (select p.user_id from public.people p) and not r.no) >= 50 then return 'full'; end if;
+  insert into public.requests (email, by_uid) values (m, u) on conflict (email) do nothing;
+  return 'ask';
+end $$;
+
 -- 管理者：只能決定誰能登入，看不到任何帳
 create or replace function public.lg_users() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
