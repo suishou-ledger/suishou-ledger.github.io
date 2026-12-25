@@ -336,6 +336,8 @@ function shared({uid,email,nick},db,b){
   copyDrop:gid=>act('copy_drop',{p_gid:gid}),
   /* 存成新的帳本：別人記的保留名字，不算進自己的支出 */
   adopt:async(l,meta)=>{const id=await make(meta);await resync();const o=get(id);await gput(o,new Map(l.map(({by,who,mine,...d})=>['c'+hex(rnd(10)),()=>({d:mine?d:{...d,my:0,bn:who}})])));tell();return id},
+  health:()=>rpc('health'),backup:()=>rpc('backup'),bye:go=>rpc('bye',{p_go:go}),
+  backupGet:async(id,say)=>{const out=[];for(let at=0;;){const l=await rpc('backup_get',{p_bid:id,p_after:at});if(!l.length)return out;out.push(...l.map(x=>[x.t,x.r]));at=l[l.length-1].i;say?.(out.length)}},
   users:()=>rpc('users'),user:async(m,to)=>{await rpc('user',{p_email:m,p_to:to});await resync().catch(()=>{})},
   split,tidy,sync:resync,on:f=>{subs.add(f)}
  };
@@ -390,7 +392,7 @@ async function boot(){
  stop?.();
  const go=url.searchParams.get('go')==='users'?'users':'';
  if(url.search)history.replaceState(null,'',url.pathname);
- if(!session)return askLogin(back?'沒有完成登入，請再試一次。':'');
+ if(!session){let bye='';try{if(sessionStorage.getItem('ledger-bye')){sessionStorage.removeItem('ledger-bye');bye='你的帳號和個人的帳都已經刪除。想再使用的話，登入後要重新申請。'}}catch{}return askLogin(back?'沒有完成登入，請再試一次。':bye)}
  wait();
  const me=await unlock(session),db=store(me),b=base(me.uid);wait();await db.sync();
  const sh=shared({uid:me.uid,email:me.email,nick:()=>({n:me.name,c:3,...(db.peek(b+'settings')?.me||{})})},db,b);
@@ -401,10 +403,10 @@ async function boot(){
  const save=({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);return Promise.resolve()};
  const caps={db:{doc:p=>p===b+'settings'?sh.settings:db.doc(p),collection:p=>p===b+'ledger/months'?sh.col:db.collection(p)},user:{id:async()=>me.uid},downloads:{save}};
  window.claude={use:async n=>caps[n]||null};
- window.cloud={...sh.api,go,push,email:me.email,name:me.name,signOut:leave,backup:()=>backup(db,me.uid),restore:async o=>{const r=await restore(db,me.uid,o);await sh.api.tidy().catch(()=>{});return r},
+ window.cloud={...sh.api,byeDone:async()=>{try{sessionStorage.setItem('ledger-bye','1')}catch{}await leave()},go,push,email:me.email,name:me.name,signOut:leave,file:()=>backup(db,me.uid),restore:async o=>{const r=await restore(db,me.uid,o);await sh.api.tidy().catch(()=>{});return r},
   code:async()=>{const c=db.all().get(b+'recovery')?.code;if(!c)return false;document.body.classList.add('locked');G.hidden=false;await showCode(c,false);G.hidden=true;G.innerHTML='';document.body.classList.remove('locked');return true}};
  navigator.storage?.persist?.().catch(()=>{});
- await script('app.js?v=124bb1d091');G.hidden=true;G.innerHTML='';document.body.classList.remove('locked');
+ await script('app.js?v=ec22f1c63f');G.hidden=true;G.innerHTML='';document.body.classList.remove('locked');
 }
 boot().catch(e=>{console.error(e);if(isNet(e))return offline();oops('沒有連上帳本，請確認網路後再試一次。',undefined,`${e?.message||e}${e?.code?' '+e.code:''}${e?.why?' '+(/"(?:reason|status)":"(\w+)"/.exec(e.why)?.[1]||''):''}`)});
 })();

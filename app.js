@@ -567,7 +567,7 @@ function drawSet(){
  theme();
  const cu=noB()?null:curB().id;
  {const f=document.activeElement,k=f?.name==='bkd'?f.dataset.u:null;$('books').innerHTML=books().map(b=>`<div class="bk ${b.id===cu?'on':b.h?'off':''}">${b.h?'<span></span>':`<label class="ck"><input type="checkbox" data-o="${esc(b.id)}" ${b.o===false?'':'checked'} aria-label="${esc(b.n)}，選單出現"></label>`}${seal(b)}<span><b>${esc(b.n)}</b><small>${esc(b.mem.length?['我',...b.mem].join('、'):'只有我')}${b.note||(b.h?'（已封存）':'')}</small></span>${b.h?'<span></span>':`<label class="ck"><input type="radio" name="bkd" data-u="${esc(b.id)}" ${b.id===cu?'checked':''} aria-label="${esc(b.n)}，設為常用預設"></label>`}<button data-e="${esc(b.id)}" aria-label="修改${esc(b.n)}">修改</button></div>`).join('');if(k)[...document.getElementsByName('bkd')].find(x=>x.dataset.u===k)?.focus()}
- $('accR').innerHTML=`<button class="arow" data-s="me"><span class="who">${ava('width:44px;height:44px;border-radius:16px;font-size:19px')}<span><b>${esc(me().n)}</b><br><span class="mu">${esc(cloud.email)}</span></span></span><span>帳號管理</span></button><button class="arow" data-s="bin"><span>最近刪除</span><span>${binL().length} 筆</span></button>${cloud.admin()?`<button class="arow" data-s="ad"><span>管理使用者</span><span>${cloud.asks()?cloud.asks()+' 個申請':'查看'}</span></button>`:''}<a class="arow" href="privacy.html"><span>隱私說明</span><span>查看</span></a><button class="arow" data-s="out"><span>登出</span></button>`;
+ $('accR').innerHTML=`<button class="arow" data-s="me"><span class="who">${ava('width:44px;height:44px;border-radius:16px;font-size:19px')}<span><b>${esc(me().n)}</b><br><span class="mu">${esc(cloud.email)}</span></span></span><span>帳號管理</span></button><button class="arow" data-s="bin"><span>最近刪除</span><span>${binL().length} 筆</span></button>${cloud.admin()?`<button class="arow" data-s="ad"><span>管理使用者</span><span>${cloud.asks()?cloud.asks()+' 個申請':'查看'}</span></button><button class="arow" data-s="hl"><span>備份和用量</span><span>${hlBad()||'查看'}</span></button>`:''}<a class="arow" href="privacy.html"><span>隱私說明</span><span>查看</span></a><button class="arow" data-s="out"><span>登出</span></button>`;
  $('tint').checked=!!set.tint;
  const cs=cats(catK);
  const srt=(l,n)=>{const b=$(l==='cats'?'cSort':'qSort'),o=sorting===l;b.textContent=o?'完成':'排序';b.classList.toggle('go',o);b.hidden=n<2;$(l==='cats'?'cAdd':'qAdd').hidden=o};
@@ -713,9 +713,9 @@ const ACC={
  me:()=>`<div class="top ahero"><div class="who">${ava('')}<span><h1 style="margin:0">${esc(me().n)}</h1><p style="margin:0;overflow-wrap:anywhere">${esc(cloud.email)}</p></span></div></div>
   <section class="card"><button class="arow" data-s="prof"><span>暱稱和頭像</span><span>更改</span></button><button class="arow" data-s="code"><span>救援碼</span><span>查看</span></button></section>
   <section class="card"><button class="arow" data-s="bak"><span>下載備份</span><span>下載</span></button><button class="arow" data-s="imp"><span>匯入備份</span><span>選檔案</span></button><p class="mu" style="margin-top:8px">備份檔有個人的帳和自己用的拆帳活動，共同帳本請到那一本裡下載。檔案沒有上鎖，請收好。</p></section>
-  <section class="card" style="margin-bottom:28px"><button class="arow" data-s="out"><span style="font-weight:700">登出</span></button></section>`,
+  <section class="card" style="margin-bottom:28px"><button class="arow" data-s="out"><span style="font-weight:700">登出</span></button><button class="arow" data-s="del"><span style="color:var(--red)">刪除帳號</span></button></section>`,
  out:()=>hero('要登出嗎？','帳都在雲端，下次用同一個 Google 登入就看得到。')+`<section class="card"><button class="big go" data-s="bye" style="margin-top:0">登出</button><button class="big btn" data-s="me" style="margin-top:10px">先不要</button></section>`};
-async function bakOut(){const o=cloud.backup();await dl.save({filename:'隨手記帳備份_'+back(0)+'.json',data:new Blob([JSON.stringify(o)],{type:'application/json'})});$('acc').close();toast('已下載備份')}
+async function bakOut(){const o=cloud.file();await dl.save({filename:'隨手記帳備份_'+back(0)+'.json',data:new Blob([JSON.stringify(o)],{type:'application/json'})});$('acc').close();toast('已下載備份')}
 function bakIn(f){
  $('acc').close();f.text().then(t=>{let o;try{o=JSON.parse(t)}catch{return toast('這不是隨手記帳的備份檔')}
   const n=Object.values(o?.months||{}).reduce((s,m)=>s+Object.values(m?.e||{}).filter(Boolean).length,0);
@@ -738,12 +738,13 @@ async function savePro(first){
 function goAcc(k,d=1){
  if(k==='bye'){$('accB').innerHTML=hero('正在登出…','');return cloud.signOut()}
  if(k==='ad'){gM=gE=gT='';gU=null;gP='';loadU().catch(e=>gSay(gErr(e),true))}
+ if(k==='hl'){gM=gE='';loadH().catch(e=>gSay(gErr(e),true))}
  if(k==='code'){$('acc').close();return cloud.code().then(o=>{if(!o)toast('找不到救援碼')})}
  if(k==='bak')return bakOut();if(k==='imp')return $('bfile').click();
  if(d<0){accS.pop();k=accS.pop();if(!k){$('acc').close();return}}
  if(k==='in'&&accS.length&&accS[0]!=='in'||k==='in'&&accS.includes('in'))accS=[];
  if(k==='books'){$('acc').close();show('set');goSet('b');return}
- accS.push(k);$('accB').innerHTML=ACC[k]();if(!$('acc').open)$('acc').showModal();$('acc').scrollTop=0;
+ accS.push(k);if(k==='del'){gM=gE='';dlS=null;byeChk().catch(e=>gSay(gErr(e),true))}$('accB').innerHTML=ACC[k]();if(!$('acc').open)$('acc').showModal();$('acc').scrollTop=0;
 }
 /* 拆帳：每場活動一份資料；it 是採買，pay 是已確認收到的錢。內部用「分」計算，避免小數誤差 */
 let evC=null,evs={},evOK=false,evI=null;
@@ -967,7 +968,7 @@ function nameBook(x,own){let co=x.c;
 const sure=(t,p,okT,f,done)=>dialog(t,`<p>${p}</p>`,[],async()=>{try{await f()}catch(e){return gErr(e)}setTimeout(done,0)},okT,'先不要');
 let gBusy=false;
 async function onG(b){
- if(b.dataset.g.startsWith('s-'))return onS(b);
+ if(b.dataset.g.startsWith('s-'))return onS(b);if(/^[hd]-/.test(b.dataset.g))return onK(b);
  const g=b.dataset.g,D=b.dataset,x=gBook(),i=x?.g?cloud.info(x.id):null;if(!can()||gBusy)return;if(!cloud.ready()){try{await cloud.sync()}catch{return gSay('還沒連上共同帳本，請確認網路後再試一次。',true)}}
  const go=async f=>{gBusy=true;b.disabled=true;try{return await f()}catch(e){gSay(gErr(e),true)}finally{gBusy=false;b.disabled=false}};
  if(g==='inv'||g==='ask'){const mail=(g==='ask'?gAsk:$('gI').value).trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail))return gSay('先填對方完整的 Gmail，例如 abc@gmail.com。',true);
@@ -1025,7 +1026,7 @@ function drawShare(){
  const n=cloud.inv().filter(i=>i.kind!=='split').length,c=cloud.copies();
  $('gN').innerHTML=(n?`<button type="button" class="ivb" data-h="iv">收到 ${n} 個邀請<span>查看</span></button>`:'');
  $('gC').innerHTML=c.length?`<div class="sh" style="margin-top:14px"><h2>可以帶走的帳</h2></div>${c.map(q=>`<div class="ask2"><b>${esc(q.meta.n)}</b><small class="mu">你已經不是成員，還剩 ${leftD(q.until)} 天可以帶走</small><span><button type="button" class="btn" data-h="cs" data-i="${esc(q.gid)}">下載</button><button type="button" class="btn go" data-h="cp" data-i="${esc(q.gid)}">存成我的帳本</button></span></div>`).join('')}`:'';
- const d=$('tabSet'),k=n+(cloud.admin()?cloud.asks():0);d.classList.toggle('dot',k>0);d.setAttribute('aria-label',k?`設定，有 ${k} 件事等你處理`:'設定');
+ const d=$('tabSet'),k=n+(cloud.admin()?cloud.asks()+(hlBad()?1:0):0);d.classList.toggle('dot',k>0);d.setAttribute('aria-label',k?`設定，有 ${k} 件事等你處理`:'設定');
 }
 on('sP-b','click',async e=>{const b=pickB(e,'[data-h]');if(!b||!can())return;const h=b.dataset.h;if(h==='iv')return gGo('iv');const q=cloud.copies().find(z=>z.gid===b.dataset.i);if(!q)return;b.disabled=true;
  try{const l=await cloud.copy(q.gid);if(h==='cs'){await csvOf(l,q.meta.n);toast(`已下載 ${l.length} 筆`)}else{await cloud.adopt(l,q.meta);await cloud.copyDrop(q.gid);toast('已存成你自己的帳本')}}catch(z){toast(gErr(z))}finally{b.disabled=false}});
@@ -1129,10 +1130,10 @@ ACC.sp=()=>{
  (e.asks?.length?`<section class="card"><div class="sh"><h2>等你同意加入</h2></div>${e.asks.map(a=>`<div class="ask2"><b>${esc(a.email)}</b><small class="mu">用代碼申請的，確認是你認識的人再同意</small><span><button type="button" class="btn" data-g="s-no" data-u="${esc(a.u)}">拒絕</button><button type="button" class="btn go" data-g="s-yes" data-u="${esc(a.u)}">同意</button></span></div>`).join('')}</section>`:'')+
  (own?`<section class="card"><div class="sh"><h2>用代碼加入</h2></div>${e.code?`<div class="cdb"><b>${esc(e.code.c)}</b><button type="button" class="btn" data-g="s-copy">複製給朋友</button></div><p class="mu" style="margin-top:10px">${md(e.code.until)} 前有效。朋友輸入後，還要你同意才會加入。</p><div class="srt" style="margin-top:4px"><button type="button" class="lnk" data-g="s-code">換一組代碼</button><button type="button" class="lnk del" data-g="s-off">關掉代碼</button></div>`:'<p class="mu">朋友輸入 4 個字的代碼，你按同意後就能加入。</p><button type="button" class="big go" data-g="s-code" style="margin-top:12px">產生代碼</button>'}</section>
  <section class="card"><div class="sh"><h2>用 Gmail 邀請</h2></div>${spA?`<p><b>${esc(spA)}</b> 還不能登入這個網站。要請管理者開通嗎？同意後，他登入就會看到你的邀請。</p><button type="button" class="big go" data-g="s-ask" style="margin-top:12px">申請開通</button><button type="button" class="big btn" data-g="s-noask" style="margin-top:10px">先不要</button>`:`<div class="af" style="margin-top:0"><label for="gI" class="mu">對方的 Gmail</label><input id="gI" type="email" inputmode="email" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="200" value="${esc(gT)}"></div><button type="button" class="big go" data-g="s-inv" style="margin-top:12px">送出邀請</button><p class="mu" style="margin-top:10px">不會自動寄信。請把網址傳給對方，他登入就會看到邀請。</p>`}</section>`:'')+
- `<section class="card"${own?' style="margin-bottom:28px"':''}><div class="sh"><h2>名單</h2><span class="mu">${e.ps.length} 人</span></div>${e.ps.map(p=>{const m=p.id==='me'?{me:true,own}:at(p.id);return`<div class="arow mr"><span class="g1"><b>${p.id==='me'?'你':esc(p.n)}</b><small>${p.id==='me'?own?'建立活動的人':'已加入':m?'已加入'+(m.own?'，建立活動的人':m.email?'，'+esc(m.email):''):'還沒加入，可以由別人幫他記'}</small></span>${m&&p.id!=='me'?kick(m):''}${p.id==='me'&&e.g?xBtn('s-seat','換一位'):''}</div>`}).join('')}${un.map(m=>`<div class="arow mr"><span class="g1"><b>${esc(m.email||m.n)}</b><small>${m.key?'已加入，還沒選自己是哪一位':'已加入，等鑰匙'}</small></span>${kick(m)}</div>`).join('')}${(e.inv||[]).map(v=>`<div class="arow mr"><span class="g1"><b>${esc(v.email)}</b><small>${stT[v.st]||''}</small></span>${xBtn('s-uninv" data-e="'+esc(v.email),v.st==='no'?'清掉':'取消')}</div>`).join('')}${own?'<p class="mu" style="margin-top:8px">要加人或改名字，回到活動按右上角的「修改」。</p>':''}</section>`+
+ `<section class="card"${own?' style="margin-bottom:28px"':''}><div class="sh"><h2>名單</h2><span class="mu">${e.ps.length} 人</span></div>${e.ps.map(p=>{const m=p.id==='me'?{me:true,own}:at(p.id);return`<div class="arow mr"><span class="g1"><b>${p.id==='me'?'你':esc(p.n)}</b><small>${p.id==='me'?own?'建立活動的人':'已加入':m?'已加入'+(m.own?'，建立活動的人':m.email?'，'+esc(m.email):''):'還沒加入，可以由別人幫他記'}</small></span>${m&&p.id!=='me'?kick(m):''}${p.id==='me'&&e.g?xBtn('s-seat','換一位'):''}</div>`}).join('')}${un.map(m=>`<div class="arow mr"><span class="g1"><b>${esc(m.email||m.n)}</b><small>${m.key?'已加入，還沒選自己是哪一位':'已加入，等鑰匙'}</small></span>${kick(m)}</div>`).join('')}${(e.inv||[]).map(v=>`<div class="arow mr"><span class="g1"><b>${esc(v.email)}</b><small>${stT[v.st]||''}</small></span>${xBtn('s-uninv" data-e="'+esc(v.email),v.st==='no'?'清掉':'取消')}</div>`).join('')}${own?'<p class="mu" style="margin-top:8px">要加人或改名字，回到活動按右上角的「修改」。</p>':''}</section>`+(own&&M.some(m=>!m.me&&m.key)?`<section class="card" style="margin-bottom:28px">${xRow('轉交活動',xBtn('s-own','選成員'),'改由別人邀請、修改和刪除')}</section>`:'')+
  (own?'':`<section class="card" style="margin-bottom:28px">${xRow('離開活動',xBtn('s-leave','離開','del'),'你記的採買會留給其他人')}</section>`);
 };
-MY.push('sp');
+MY.push('sp','hl','del');
 async function onS(b){
  const g=b.dataset.g,D=b.dataset,e=evG(gS);if(!e||!can()||gBusy)return;
  if(e.g&&!cloud.ready()){try{await cloud.sync()}catch{return gSay('還沒連上，請確認網路後再試一次。',true)}}
@@ -1152,6 +1153,7 @@ async function onS(b){
  if(g==='s-seat'){const tk=new Set(e.mem.map(m=>m.seat)),l=e.ps.filter(p=>p.id!=='me'&&!tk.has(p.id));if(!l.length)return gSay('其他名字都有人選了，沒有可以換的。',true);
   dialog('換一位',`<p class="mu">選錯人時用。原本那個名字的採買不會跟著你走。</p><label>你是哪一位<select id="fp">${l.map(p=>`<option value="${esc(p.id)}">${esc(p.n)}</option>`).join('')}</select></label>`,[],async()=>{let r;try{r=await cloud.split.seat(gS,$('fp').value)}catch(z){return gErr(z)}if(!r)return'這個名字剛剛有人選了。';evM();setTimeout(()=>{gSay('換好了。');drawSplit()},0)},'換成這位');return}
  if(g==='s-kick'){const m=e.mem.find(q=>q.u===D.u),n=m.seat?pn(e,m.seat):m.email||m.n;return sure('移除成員',`移除後，${esc(n)}馬上看不到這場活動。名單上的名字和他記的採買都會留著。`,'移除',()=>cloud.leave(gS,D.u),()=>{evM();drawSplit();gSay(`已移除${n}。`)})}
+ if(g==='s-own'){const l=e.mem.filter(m=>!m.me&&m.key);return dialog('轉交活動',`<label>轉交給<select id="gO">${l.map(m=>`<option value="${esc(m.u)}">${esc(m.seat?pn(e,m.seat):m.email||m.n)}</option>`).join('')}</select></label><p class="mu" style="margin-top:10px">轉交後，邀請、修改名單和刪除都由他決定，你會變成一般成員。</p>`,[],async()=>{try{await cloud.owner(gS,$('gO').value)}catch(z){return gErr(z)}evM();setTimeout(()=>{gSay('已轉交。');drawSplit()},0)},'轉交')}
  if(g==='s-leave')return sure('離開活動','離開後就看不到這場活動。你記的採買會留給其他人，已經記進個人帳的也會留著。','離開',()=>cloud.leave(gS,cloud.uid),()=>{$('acc').close();evI=null;evM();show('spl');toast('已離開')});
 }
 /* 有人用代碼申請：網站開著時直接跳出來問 */
@@ -1171,6 +1173,38 @@ function spNews(){
 }
 cloud.on(()=>{if(setOK)spNews()});
 on('tabSpl','click',()=>{tab==='spl'?openSplit():show('spl');cloud.sync().catch(()=>{})});
+/* 刪除帳號；備份和用量（只有管理者看得到） */
+let hl=null,dlS=null,dlBk=false,hlT=0;
+const mb=b=>b<1048576?Math.max(1,Math.round(b/1024))+' KB':(b/1048576).toFixed(b<104857600?1:0)+' MB',agoD=t=>Math.floor((Date.now()-Date.parse(t))/864e5);
+/* 需要處理的事：快滿了，或超過 8 天沒有備份 */
+const hlBad=()=>!hl?'':hl.db/hl.max>=.8?'空間快滿了':!hl.last||agoD(hl.last)>8?'備份停了':'';
+const loadH=async()=>{hl=await cloud.health();hlT=Date.now();gDraw();if(tab==='set')drawSet();drawShare()};
+ACC.hl=()=>{const h=hl,p=h?h.db/h.max*100:0;return xHead('備份和用量','只有你看得到。')+(!h?'<section class="card"><p class="mu">讀取中…</p></section>':
+ `<section class="card"><div class="sh"><h2>資料庫空間</h2><span class="mu">免費 ${mb(h.max)}</span></div><div class="um ${p>=80?'hi':''}" aria-hidden="true"><i style="width:${Math.min(100,p).toFixed(1)}%"></i></div><p>用了 ${mb(h.db)}，約 ${p<1?'不到 1':Math.round(p)}%。目前 ${h.users} 人使用。</p><p class="mu" style="margin-top:6px">${p>=80?'快滿了。先請大家清掉不用的帳本和活動，或告訴 Claude 幫你處理。':'用到 80% 時，「設定」會出現紅點提醒你。'}流量只能在 Supabase 後台看。</p></section>
+ <section class="card"><div class="sh"><h2>備份</h2></div><p>${h.last?`上次備份：${(z=>`${dl8(iso(z))} ${p2(z.getHours())}:${p2(z.getMinutes())}`)(new Date(h.last))}`:'還沒有備份。'}</p><p class="mu" style="margin-top:6px">每週日 03:23 自動備份，留最近 4 份。內容和平常一樣是上鎖的，你也看不到別人的帳。</p><button type="button" class="big btn" data-g="h-run" style="margin-top:12px">現在備份一次</button>${h.list.length?'<button type="button" class="big btn" data-g="h-get" style="margin-top:10px">下載最新一份到這台裝置</button><p class="mu" style="margin-top:10px">自動備份放在同一個資料庫裡。偶爾下載一份，整個資料庫出問題時才救得回來。</p>':''}</section>
+ <section class="card" style="margin-bottom:28px">${h.list.map(b=>xRow(dl8(iso(new Date(b.at))),`<span>${mb(b.bytes)}</span>`,(b.auto?'自動備份':'自己備份的')+'，'+money(b.n)+' 筆資料')).join('')||'<p class="mu">備份會列在這裡。</p>'}<p class="mu" style="margin-top:8px">要救回資料時，告訴 Claude 要用哪一天的備份。</p></section>`)};
+/* 刪除帳號 */
+const byeChk=async()=>{dlS=await cloud.bye(false);gDraw()};
+ACC.del=()=>{
+ const H=xHead('刪除帳號','刪除後不能救回。'),s=dlS;if(!s)return H+'<section class="card"><p class="mu">讀取中…</p></section>';
+ if(s.s==='admin')return H+'<section class="card"><p>你是管理者。帳號刪掉後，就沒有人能開通和管理這個網站，所以這個帳號不能刪除。</p></section>';
+ if(s.s==='own')return H+`<section class="card"><div class="sh"><h2>先處理這些</h2></div><p class="mu">你是建立的人，還有其他人在用。請先轉交給別人，或刪除。</p>${s.l.map(id=>{const e=evs[id]?.g?evs[id]:null,b=books().find(x=>x.id===id);return xRow(esc(e?.n||b?.n||'共同帳本'),xBtn('d-open" data-i="'+esc(id),'去處理'),e?'拆帳活動':'共同帳本')}).join('')}</section>`;
+ return H+`<section class="card"><div class="sh"><h2>會發生什麼事</h2></div>${xRow('個人的帳、設定、自己用的拆帳','<span>永遠刪除</span>')}${xRow('你在共同帳本和拆帳裡記過的','<span>留給其他人</span>')}${xRow('你的 Gmail','<span>從網站移除</span>')}<p class="mu" style="margin-top:8px">之後想再使用，要重新申請，帳本會是空的。</p></section>
+ <section class="card"><div class="sh"><h2>先留一份</h2></div><p class="mu">備份檔有你全部的個人帳。共同帳本要到那一本裡下載。</p><button type="button" class="big ${dlBk?'btn':'go'}" data-g="d-bak" style="margin-top:12px">${dlBk?'再下載一次':'下載備份'}</button></section>
+ <section class="card" style="margin-bottom:28px"><div class="af" style="margin-top:0"><label for="gI" class="mu">確定要刪除，請輸入「刪除帳號」</label><input id="gI" autocomplete="off" maxlength="10" value="${esc(gT)}"></div><button type="button" class="big btn" data-g="d-go" style="margin-top:12px;color:var(--red)">永遠刪除我的帳號</button></section>`;
+};
+async function onK(b){
+ const g=b.dataset.g;if(!can()||gBusy)return;
+ const go=async f=>{gBusy=true;b.disabled=true;try{return await f()}catch(z){console.error(z);gSay(gErr(z),true)}finally{gBusy=false;b.disabled=false}};
+ if(g==='h-run')return go(async()=>{b.textContent='備份中…';await cloud.backup();await loadH();gSay('備份好了。')});
+ if(g==='h-get')return go(async()=>{const x=hl.list[0];b.textContent='下載中…';const l=await cloud.backupGet(x.id,n=>b.textContent=`下載中… ${Math.min(100,Math.round(n/x.n*100))}%`);if(l.length!==x.n)throw new Error('count');await dl.save({filename:'隨手記帳資料庫備份_'+iso(new Date(x.at))+'.json',data:new Blob([JSON.stringify({app:'ledger-db',v:1,at:x.at,rows:l})],{type:'application/json'})});gDraw();gSay(`已下載，共 ${money(l.length)} 筆資料。`)});
+ if(g==='d-open'){const id=b.dataset.i;if(evs[id]?.g){gS=id;return gGo2('sp')}const x=books().find(q=>q.id===id);if(x){gB=x.id;gGo2('bk')}return}
+ if(g==='d-bak')return go(async()=>{const o=cloud.file();await dl.save({filename:'隨手記帳備份_'+back(0)+'.json',data:new Blob([JSON.stringify(o)],{type:'application/json'})});dlBk=true;gDraw();gSay('已下載備份，請確認檔案存在你的裝置裡。')});
+ if(g==='d-go'){if($('gI').value.trim()!=='刪除帳號')return gSay('要先在下面輸入「刪除帳號」這四個字。',true);
+  return sure('最後確認',`${dlBk?'':'你還沒有下載備份。'}按下去，${esc(cloud.email)} 的個人帳會永遠消失，沒有人救得回來。`,'永遠刪除',async()=>{const r=await cloud.bye(true);if(r.s!=='done'){dlS=r;return}dlS={s:'done'}},()=>{if(dlS.s==='done')cloud.byeDone();else gSay('還有東西要先處理。',true)})}
+}
+const gGo2=k=>{gM=gE=gAsk=gT=spA='';goAcc(k)};
+setInterval(()=>{if(setOK&&cloud.admin()&&cloud.ready()&&!document.hidden&&Date.now()-hlT>6*36e5){hlT=Date.now();loadH().catch(e=>console.error(e))}},4000);
 function start(d){if(d?.t){$('txt').value=d.t;kind=d.k||'out';kindT=!!d.q;share=!!d.s;chosen=d.c||null}draw();connect();wake()}
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>({t:$('txt').value,k:kind,c:chosen,q:kindT,s:share}));
