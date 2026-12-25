@@ -57,11 +57,12 @@ async function google(force){
 }
 const inApp=/\b(Line|FBAN|FBAV|Instagram|MicroMessenger)\b/i.test(navigator.userAgent);
 function askLogin(msg){
- page('隨手記帳','用 Google 登入，手機和電腦看到同一本帳。',(msg?`<p class="warn" role="alert" style="margin:0 0 4px">${esc(msg)}</p>`:'')+(inApp?'<p>你正在 LINE 或其他 App 裡開這一頁，Google 不讓人在這裡登入。請按右上角選單，選「用瀏覽器開啟」。</p>':btn('gIn','用 Google 登入')+'<p class="mu" style="margin-top:12px">Google 會問能不能使用「這個 App 自己的資料」，請勾選。那裡只放打開帳本的鑰匙，看不到你的其他檔案。</p>')+'<p class="mu" style="margin-top:12px"><a href="privacy.html">這個網站存了什麼資料</a></p>');
+ page('隨手記帳','用 Google 登入，手機和電腦看到同一本帳。',(msg?`<p class="warn" role="alert" style="margin:0 0 4px">${esc(msg)}</p>`:'')+(inApp?'<p>你正在 LINE 或其他 App 裡開這一頁，Google 不讓人在這裡登入。請按右上角選單，選「用瀏覽器開啟」。</p>':btn('gIn','用 Google 登入')+'<p class="mu" style="margin-top:12px">Google 會問能不能使用「這個 App 自己的資料」，請勾選。那裡只放打開帳本的鑰匙，看不到你的其他檔案。</p>')+'<p class="mu" style="margin-top:12px"><a href="privacy.html">這個網站存了什麼資料</a></p><p class="mu" style="margin-top:12px">請不要用無痕視窗，一關掉就會登出。</p>');
  if(g('gIn'))g('gIn').onclick=()=>{g('gIn').disabled=true;g('gIn').textContent='前往 Google…';google()};
 }
 const wait=(t='正在打開帳本…')=>page('隨手記帳',t,'');
-const leave=async()=>{await Promise.race([push.off().catch(()=>{}),new Promise(r=>setTimeout(r,3000))]);await forget();await sb.auth.signOut({scope:'local'}).catch(()=>{});location.replace(location.pathname)};
+/* keep：不是使用者自己要登出時，留著這台裝置的鑰匙 */
+const leave=async keep=>{await Promise.race([push.off().catch(()=>{}),new Promise(r=>setTimeout(r,3000))]);if(keep!==true)await forget();await sb.auth.signOut({scope:'local'}).catch(()=>{});location.replace(location.pathname)};
 function showCode(code,first,full){return new Promise(done=>{
  page('收好你的救援碼','Google 裡的鑰匙不見時，要靠它打開個人帳。',`${full?'<p class="warn" role="alert" style="margin:0 0 14px">你的 Google 雲端硬碟滿了，鑰匙存不進去。還是可以正常記帳，但換手機、換瀏覽器或登出後再登入，都要輸入這組救援碼，請一定要存好。</p>':''}<div class="rc" id="rcT">${esc(code)}</div>${btn('rcC','複製','btn')}<p style="margin-top:14px">請抄下來或存進密碼管理工具，不要傳給別人。鑰匙和救援碼都不見，帳就打不開，管理者也救不回來。</p>${first?`<div class="af"><label for="rcI">輸入最後 4 個字，確認你收好了</label><input id="rcI" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false"></div><p id="rcE" role="alert" style="color:var(--red);font-size:14px;min-height:20px"></p>`:''}${btn('rcK',first?'收好了，開始記帳':'回到帳本')}`);
  g('rcC').onclick=async()=>{try{await navigator.clipboard.writeText(code);g('rcC').textContent='已複製'}catch{g('rcC').textContent='請手動抄下'}};
@@ -73,7 +74,16 @@ function askCode(row,uid,why){return new Promise(done=>{
  g('rcK').onclick=async()=>{const c=clean(g('rcI').value);if(c.length!==24){g('rcE').textContent=`救援碼是 24 個字，現在有 ${c.length} 個。`;return}
   g('rcK').disabled=true;try{done({raw:await unwrap(row,c,uid),code:c})}catch{g('rcE').textContent='打不開，請檢查有沒有抄錯。救援碼裡沒有 0、1、I、O。';g('rcK').disabled=false}};
 })}
-const oops=(t,again=()=>location.reload(),why='')=>new Promise(()=>{page('暫時打不開',esc(t),btn('rt','再試一次')+btn('lo','登出，重新登入','btn')+(why?`<p class="mu" style="margin-top:12px;overflow-wrap:anywhere">一直打不開的話，把這行告訴管理者：<br>${esc(why.slice(0,160))}</p>`:''));g('rt').onclick=again;g('lo').onclick=leave});
+const oops=(t,again=()=>location.reload(),why='')=>new Promise(()=>{page('暫時打不開',esc(t),btn('rt','再試一次')+btn('lo','登出，重新登入','btn')+(why?`<p class="mu" style="margin-top:12px;overflow-wrap:anywhere">一直打不開的話，把這行告訴管理者：<br>${esc(why.slice(0,160))}</p>`:''));g('rt').onclick=again;g('lo').onclick=()=>leave(true)});
+const isNet=e=>e?.drive===0||/failed to fetch|load failed|networkerror|network request|timed? ?out/i.test(e?.message||'');
+/* 沒網路：不要叫人重新登入，連上就自動繼續 */
+function offline(){
+ page('還沒連上網路','你還是登入的，連上後會自動打開。',btn('rt','再試一次'));let on=false;
+ const go=async()=>{if(on)return;on=true;const r=await sb.auth.getSession().then(x=>x.data.session?sb.rpc('is_allowed'):{error:hasLogin()}).catch(()=>({error:1}));if(!r.error)location.reload();on=false};
+ g('rt').onclick=async()=>{const b=g('rt');b.disabled=true;b.textContent='連線中…';await go();b.disabled=false;b.textContent='再試一次'};
+ addEventListener('online',go);const t=setInterval(()=>{if(!document.hidden)go()},6000);return()=>{clearInterval(t);removeEventListener('online',go)}
+}
+const hasLogin=()=>{try{return!!localStorage.getItem(`sb-${new URL(CFG.url).hostname.split('.')[0]}-auth-token`)}catch{return false}};
 
 /* ---- 拿鑰匙 ---- */
 const ok=r=>{if(r.error)throw r.error;return r.data};
@@ -328,7 +338,11 @@ async function restore(db,uid,o){
 const script=src=>new Promise((y,n)=>{const e=document.createElement('script');e.src=src;e.onload=y;e.onerror=()=>n(new Error('load '+src));document.body.append(e)});
 async function boot(){
  const url=new URL(location.href),back=url.searchParams.get('error_description')||url.searchParams.get('error');
- const{data:{session}}=await sb.auth.getSession();
+ const had=hasLogin()&&!url.searchParams.get('code');let slow=null,stop=null;
+ if(had){wait();slow=setTimeout(()=>{stop=offline()},5000)}
+ const{data:{session}}=await sb.auth.getSession();clearTimeout(slow);
+ if(!session&&hasLogin()){if(!stop)offline();return}
+ stop?.();
  const go=url.searchParams.get('go')==='users'?'users':'';
  if(url.search)history.replaceState(null,'',url.pathname);
  if(!session)return askLogin(back?'沒有完成登入，請再試一次。':'');
@@ -338,13 +352,14 @@ async function boot(){
  if(me.code)await db.write(b+'recovery',{code:me.code},false);
  sh.fresh();await sh.sync().then(()=>sh.api.tidy()).catch(e=>console.error(e));
  const again=()=>{if(!document.hidden){db.sync().catch(()=>{});sh.sync().catch(e=>{if(e.code==='no access')location.reload()})}};document.addEventListener('visibilitychange',again);addEventListener('online',again);setInterval(again,30000);
- sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT')forget().then(()=>location.replace(location.pathname))});
+ sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT')location.replace(location.pathname)});
  const save=({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);return Promise.resolve()};
  const caps={db:{doc:p=>p===b+'settings'?sh.settings:db.doc(p),collection:p=>p===b+'ledger/months'?sh.col:db.collection(p)},user:{id:async()=>me.uid},downloads:{save}};
  window.claude={use:async n=>caps[n]||null};
  window.cloud={...sh.api,go,push,email:me.email,name:me.name,signOut:leave,backup:()=>backup(db,me.uid),restore:async o=>{const r=await restore(db,me.uid,o);await sh.api.tidy().catch(()=>{});return r},
   code:async()=>{const c=db.all().get(b+'recovery')?.code;if(!c)return false;document.body.classList.add('locked');G.hidden=false;await showCode(c,false);G.hidden=true;G.innerHTML='';document.body.classList.remove('locked');return true}};
- await script('app.js?v=49b11dc66b');G.hidden=true;G.innerHTML='';document.body.classList.remove('locked');
+ navigator.storage?.persist?.().catch(()=>{});
+ await script('app.js?v=a9725f1e8d');G.hidden=true;G.innerHTML='';document.body.classList.remove('locked');
 }
-boot().catch(e=>{console.error(e);oops('沒有連上帳本，請確認網路後再試一次。',undefined,`${e?.message||e}${e?.code?' '+e.code:''}${e?.why?' '+(/"(?:reason|status)":"(\w+)"/.exec(e.why)?.[1]||''):''}`)});
+boot().catch(e=>{console.error(e);if(isNet(e))return offline();oops('沒有連上帳本，請確認網路後再試一次。',undefined,`${e?.message||e}${e?.code?' '+e.code:''}${e?.why?' '+(/"(?:reason|status)":"(\w+)"/.exec(e.why)?.[1]||''):''}`)});
 })();

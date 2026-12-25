@@ -1098,6 +1098,10 @@ async function popAsk(){
 }
 setInterval(popAsk,5000);
 navigator.serviceWorker?.addEventListener('message',e=>{if(e.data?.go==='users'&&cloud.admin()){$('dlg').close();cloud.sync().catch(()=>{});gGo('ad')}});
+/* iPhone 用瀏覽器開時，提醒一次可以加到主畫面 */
+(()=>{let seen=true;try{seen=!!localStorage.getItem('ledger-home')}catch{}if(seen||!cloud.push.ios()||navigator.standalone)return;
+ const d=document.createElement('section');d.className='card';d.innerHTML='<h2>加到主畫面，像 App 一樣打開</h2><p style="margin-top:4px">按瀏覽器的「分享」，選「加入主畫面」。之後從圖示打開，登入一次就會一直保持登入。</p><button type="button" class="btn" style="margin-top:12px">知道了</button>';
+ d.querySelector('button').onclick=()=>{try{localStorage.setItem('ledger-home','1')}catch{}d.remove()};$('guess').closest('.sec').before(d)})();
 function drawShare(){
  if(setOK&&goT){const k=goT;goT='';if(k==='users'&&cloud.admin()){ivT=true;setTimeout(()=>gGo('ad'),0)}}
  if(setOK)setTimeout(popAsk,300);
