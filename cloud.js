@@ -17,7 +17,7 @@ const idOf=async(K,path)=>hex(await S.sign('HMAC',K.mac,te.encode('path|'+path))
 const seal=async(K,aad,obj)=>{const iv=rnd(12);return{iv:b64(iv),ct:b64(await S.encrypt({name:'AES-GCM',iv,additionalData:te.encode(aad)},K.enc,te.encode(JSON.stringify(obj))))}};
 const unseal=async(K,aad,r)=>JSON.parse(td.decode(await S.decrypt({name:'AES-GCM',iv:ub64(r.iv),additionalData:te.encode(aad)},K.enc,ub64(r.ct))));
 /* 救援碼：24 個字，120 位元亂數 */
-const CH='23456789ABCDEFGHJKLMNPQRSTUVWXYZ',newCode=()=>[...rnd(24)].map(x=>CH[x&31]).join(''),pretty=c=>c.match(/.{4}/g).join('-'),clean=c=>c.toUpperCase().replace(/[^0-9A-Z]/g,'');
+const CH='23456789ABCDEFGHJKLMNPQRSTUVWXYZ',newCode=()=>[...rnd(24)].map(x=>CH[x&31]).join(''),clean=c=>c.toUpperCase().replace(/[^0-9A-Z]/g,'');
 const kek=async(code,uid)=>S.deriveKey({name:'HKDF',hash:'SHA-256',salt:te.encode(uid),info:te.encode('ledger/v1/recovery')},await S.importKey('raw',te.encode(code),'HKDF',false,['deriveKey']),{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
 async function wrap(raw,code,uid){const iv=rnd(12);return{iv:b64(iv),wrapped:b64(await S.encrypt({name:'AES-GCM',iv},await kek(code,uid),raw))}}
 async function unwrap(row,code,uid){return new Uint8Array(await S.decrypt({name:'AES-GCM',iv:ub64(row.iv)},await kek(code,uid),ub64(row.wrapped)))}
@@ -60,12 +60,12 @@ function askLogin(msg){
 const wait=(t='正在打開帳本…')=>page('隨手記帳',t,'');
 const leave=async()=>{await forget();await sb.auth.signOut({scope:'local'}).catch(()=>{});location.replace(location.pathname)};
 function showCode(code,first){return new Promise(done=>{
- page('收好你的救援碼','Google 裡的鑰匙不見時，要靠它打開個人帳。',`<div class="rc" id="rcT">${pretty(code).split('-').map(x=>`<span>${x}</span>`).join('')}</div>${btn('rcC','複製','btn')}<p style="margin-top:14px">請抄下來或存進密碼管理工具，不要傳給別人。鑰匙和救援碼都不見，帳就打不開，管理者也救不回來。</p>${first?`<div class="af"><label for="rcI">輸入最後 4 個字，確認你收好了</label><input id="rcI" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false"></div><p id="rcE" role="alert" style="color:var(--red);font-size:14px;min-height:20px"></p>`:''}${btn('rcK',first?'收好了，開始記帳':'回到帳本')}`);
- g('rcC').onclick=async()=>{try{await navigator.clipboard.writeText(pretty(code));g('rcC').textContent='已複製'}catch{g('rcC').textContent='請手動抄下'}};
+ page('收好你的救援碼','Google 裡的鑰匙不見時，要靠它打開個人帳。',`<div class="rc" id="rcT">${esc(code)}</div>${btn('rcC','複製','btn')}<p style="margin-top:14px">請抄下來或存進密碼管理工具，不要傳給別人。鑰匙和救援碼都不見，帳就打不開，管理者也救不回來。</p>${first?`<div class="af"><label for="rcI">輸入最後 4 個字，確認你收好了</label><input id="rcI" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false"></div><p id="rcE" role="alert" style="color:var(--red);font-size:14px;min-height:20px"></p>`:''}${btn('rcK',first?'收好了，開始記帳':'回到帳本')}`);
+ g('rcC').onclick=async()=>{try{await navigator.clipboard.writeText(code);g('rcC').textContent='已複製'}catch{g('rcC').textContent='請手動抄下'}};
  g('rcK').onclick=()=>{if(first&&clean(g('rcI').value)!==code.slice(-4)){g('rcE').textContent='和救援碼的最後 4 個字不一樣。';g('rcI').focus();return}done()};
 })}
 function askCode(row,uid,why){return new Promise(done=>{
- page('輸入救援碼',why,`<div class="af" style="margin-top:0"><label for="rcI">24 個字的救援碼</label><input id="rcI" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-…"></div><p id="rcE" role="alert" style="color:var(--red);font-size:14px;min-height:20px"></p>${btn('rcK','打開帳本')}${btn('rcO','換一個 Google 帳號','btn')}`);
+ page('輸入救援碼',why,`<div class="af" style="margin-top:0"><label for="rcI">24 個字的救援碼</label><input id="rcI" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="中間不用空格"></div><p id="rcE" role="alert" style="color:var(--red);font-size:14px;min-height:20px"></p>${btn('rcK','打開帳本')}${btn('rcO','換一個 Google 帳號','btn')}`);
  g('rcO').onclick=leave;
  g('rcK').onclick=async()=>{const c=clean(g('rcI').value);if(c.length!==24){g('rcE').textContent=`救援碼是 24 個字，現在有 ${c.length} 個。`;return}
   g('rcK').disabled=true;try{done({raw:await unwrap(row,c,uid),code:c})}catch{g('rcE').textContent='打不開，請檢查有沒有抄錯。救援碼裡沒有 0、1、I、O。';g('rcK').disabled=false}};
