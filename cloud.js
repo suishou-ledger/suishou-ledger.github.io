@@ -74,9 +74,22 @@ const oops=(t,again=()=>location.reload())=>new Promise(()=>{page('暫時打不�
 
 /* ---- 拿鑰匙 ---- */
 const ok=r=>{if(r.error)throw r.error;return r.data};
+/* 還沒開通：可以自己申請，管理者同意後會自動進去 */
+async function askIn(email){
+ const ask=async send=>{const r=await sb.rpc('lg_ask',{p_send:send});return r.error?'err':r.data},m=`<p style="overflow-wrap:anywhere"><b>${esc(email)}</b></p>`,other=btn('lo','換一個 Google 帳號','btn');
+ const draw=s=>{if(s==='ok')return location.reload();
+  if(s==='ask')page('已送出申請','等管理者 Tim 同意，就能開始記帳。',m+'<p class="mu" style="margin-top:6px">同意後，這一頁會自動打開。你也可以先關掉，晚點再回來。</p>'+btn('rt','看看同意了沒')+other);
+  else if(s==='no')page('沒有開通','管理者沒有開通這個帳號。',m+'<p class="mu" style="margin-top:6px">如果你覺得弄錯了，請直接聯絡管理者。</p>'+other);
+  else page('還沒有開通','這個網站要管理者同意才能使用。',m+'<p class="mu" style="margin-top:6px">按下申請後，管理者會看到這個 Gmail，同意一次就好。</p>'+(s==='full'||s==='err'?`<p class="warn" role="alert" style="margin-top:10px">${s==='full'?'現在申請的人太多，請晚點再試，或直接聯絡管理者。':'沒有送出，請確認網路後再試一次。'}</p>`:'')+btn('as','申請使用')+other);
+  g('lo').onclick=leave;if(g('rt'))g('rt').onclick=()=>location.reload();
+  if(g('as'))g('as').onclick=async()=>{g('as').disabled=true;g('as').textContent='送出中…';draw(await ask(true))}};
+ const first=await ask(false);draw(first==='err'?'new':first);
+ setInterval(async()=>{if(!document.hidden&&(await sb.rpc('is_allowed')).data===true)location.reload()},15000);
+ await new Promise(()=>{});
+}
 async function unlock(ses){
  const uid=ses.user.id,email=ses.user.email||'',um=ses.user.user_metadata||{},name=[...String(um.given_name||um.full_name||um.name||email.split('@')[0]||'我')].slice(0,12).join(''),tok=ses.provider_token;
- if(!ok(await sb.rpc('is_allowed'))){await new Promise(()=>{page('還沒有受邀',`${esc(email)} 不在邀請名單裡。請把這個信箱告訴邀請你的人。`,btn('lo','換一個 Google 帳號'));g('lo').onclick=leave})}
+ if(!ok(await sb.rpc('is_allowed')))await askIn(email);
  let row=ok(await sb.from('vault_keys').select('chk,iv,wrapped').eq('user_id',uid).maybeSingle());
  const good=async raw=>{const K=await keysOf(raw);return await chkOf(K,uid)===row.chk?K:null};
  const local=row&&await recall(uid);if(local&&await chkOf(local,uid)===row.chk)return{uid,email,name,K:local};
