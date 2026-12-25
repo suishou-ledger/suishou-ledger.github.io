@@ -744,7 +744,7 @@ function goAcc(k,d=1){
  if(d<0){accS.pop();k=accS.pop();if(!k){$('acc').close();return}}
  if(k==='in'&&accS.length&&accS[0]!=='in'||k==='in'&&accS.includes('in'))accS=[];
  if(k==='books'){$('acc').close();show('set');goSet('b');return}
- accS.push(k);if(k==='del'){gM=gE='';dlS=null;byeChk().catch(e=>gSay(gErr(e),true))}$('accB').innerHTML=ACC[k]();if(!$('acc').open)$('acc').showModal();$('acc').scrollTop=0;
+ accS.push(k);if(k==='del'){gM=gE='';dlS=null;byeChk().catch(e=>gSay(gErr(e),true))}$('accB').innerHTML=ACC[k]();if(!$('acc').open){$('acc').showModal();$('accB').focus({preventScroll:true})}$('acc').scrollTop=0;
 }
 /* 拆帳：每場活動一份資料；it 是採買，pay 是已確認收到的錢。內部用「分」計算，避免小數誤差 */
 let evC=null,evs={},evOK=false,evI=null;
