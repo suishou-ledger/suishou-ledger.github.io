@@ -834,7 +834,7 @@ on('bnL','click',async v=>{const b=v.target.closest('button');if(!b||!can())retu
 on('bnX','click',()=>{if(can())dialog('全部清空',`<p class="mu">這 ${binL().length} 筆會永遠刪除，沒辦法救回。</p>`,[],async()=>{await wipe();toast('已清空')},'清空')});
 on('spC','click',onSplit);on('spE','click',()=>{if(can()&&evs[evI])editEv({...evs[evI],id:evI})});on('spB','click',()=>{if(evI){evI=null;drawSplit();scrollTo(0,0)}else show('set')});
 on('accR','click',e=>{const b=pickB(e,'[data-s]');if(b){if(b.dataset.s==='split')return openSplit();if(b.dataset.s==='bin')return show('bin');accS=[];goAcc(b.dataset.s)}});on('accP','click',()=>goAcc('',-1));on('accB','click',e=>{const b=pickB(e,'button');if(!b)return;if(b.id==='pS')return savePro(!!b.dataset.first);if(b.dataset.n){accC=+b.dataset.n;$('avC').querySelectorAll('button').forEach(q=>q.setAttribute('aria-pressed',q===b))}else if(b.dataset.s)return goAcc(b.dataset.s);$('pA').innerHTML=ava('',{n:$('pN').value.trim(),c:accC})});
-on('accB','input',()=>{$('pA').innerHTML=ava('',{n:$('pN').value.trim(),c:accC})});on('accB','keydown',e=>{if(e.key==='Enter'&&e.target.id==='pN'&&!e.isComposing)$('pS').click()});on('accX','click',()=>$('acc').close());
+on('accB','input',()=>{$('pA').innerHTML=ava('',{n:$('pN').value.trim(),c:accC})});on('accB','keydown',e=>{if(e.key==='Enter'&&e.target.id==='pN'&&!e.isComposing)$('pS').click()});
 on('bAdd','click',()=>editBook());
 on('books','change',async e=>{
  const c=e.target,id=c.dataset.o;if(!id)return;if(!can()){c.checked=!c.checked;return}
