@@ -567,7 +567,7 @@ function drawSet(){
  theme();
  const cu=noB()?null:curB().id;
  {const f=document.activeElement,k=f?.name==='bkd'?f.dataset.u:null;$('books').innerHTML=books().map(b=>`<div class="bk ${b.id===cu?'on':b.h?'off':''}">${b.h?'<span></span>':`<label class="ck"><input type="checkbox" data-o="${esc(b.id)}" ${b.o===false?'':'checked'} aria-label="${esc(b.n)}，選單出現"></label>`}${seal(b)}<span><b>${esc(b.n)}</b><small>${esc(b.mem.length?['我',...b.mem].join('、'):'只有我')}${b.note||(b.h?'（已封存）':'')}</small></span>${b.h?'<span></span>':`<label class="ck"><input type="radio" name="bkd" data-u="${esc(b.id)}" ${b.id===cu?'checked':''} aria-label="${esc(b.n)}，設為常用預設"></label>`}<button data-e="${esc(b.id)}" aria-label="修改${esc(b.n)}">修改</button></div>`).join('');if(k)[...document.getElementsByName('bkd')].find(x=>x.dataset.u===k)?.focus()}
- $('accR').innerHTML=`<button class="arow" data-s="me"><span class="who">${ava('width:44px;height:44px;border-radius:16px;font-size:19px')}<span><b>${esc(me().n)}</b><br><span class="mu">${esc(cloud.email)}</span></span></span><span>帳號管理</span></button><button class="arow" data-s="bin"><span>最近刪除</span><span>${binL().length} 筆</span></button>${cloud.admin()?`<button class="arow" data-s="ad"><span>管理使用者</span><span>${cloud.asks()?cloud.asks()+' 個申請':'查看'}</span></button><button class="arow" data-s="hl"><span>備份和用量</span><span>${hlBad()||'查看'}</span></button>`:''}<a class="arow" href="privacy.html"><span>隱私說明</span><span>查看</span></a><button class="arow" data-s="out"><span>登出</span></button>`;
+ $('accR').innerHTML=`<button class="arow" data-s="me"><span class="who">${ava('width:44px;height:44px;border-radius:16px;font-size:19px')}<span><b>${esc(me().n)}</b><br><span class="mu">${esc(cloud.email)}</span></span></span><span>帳號管理</span></button><button class="arow" data-s="gd"><span>操作介紹</span><span>看圖學</span></button><button class="arow" data-s="bin"><span>最近刪除</span><span>${binL().length} 筆</span></button>${cloud.admin()?`<button class="arow" data-s="ad"><span>管理使用者</span><span>${cloud.asks()?cloud.asks()+' 個申請':'查看'}</span></button><button class="arow" data-s="hl"><span>備份和用量</span><span>${hlBad()||'查看'}</span></button>`:''}<a class="arow" href="privacy.html"><span>隱私說明</span><span>查看</span></a><button class="arow" data-s="out"><span>登出</span></button>`;
  $('tint').checked=!!set.tint;
  const cs=cats(catK);
  const srt=(l,n)=>{const b=$(l==='cats'?'cSort':'qSort'),o=sorting===l;b.textContent=o?'完成':'排序';b.classList.toggle('go',o);b.hidden=n<2;$(l==='cats'?'cAdd':'qAdd').hidden=o};
@@ -968,7 +968,7 @@ function nameBook(x,own){let co=x.c;
 const sure=(t,p,okT,f,done)=>dialog(t,`<p>${p}</p>`,[],async()=>{try{await f()}catch(e){return gErr(e)}setTimeout(done,0)},okT,'先不要');
 let gBusy=false;
 async function onG(b){
- if(b.dataset.g.startsWith('s-'))return onS(b);if(/^[hd]-/.test(b.dataset.g))return onK(b);
+ if(b.dataset.g.startsWith('s-'))return onS(b);if(b.dataset.g.startsWith('g-'))return onGd(b);if(/^[hd]-/.test(b.dataset.g))return onK(b);
  const g=b.dataset.g,D=b.dataset,x=gBook(),i=x?.g?cloud.info(x.id):null;if(!can()||gBusy)return;if(!cloud.ready()){try{await cloud.sync()}catch{return gSay('還沒連上共同帳本，請確認網路後再試一次。',true)}}
  const go=async f=>{gBusy=true;b.disabled=true;try{return await f()}catch(e){gSay(gErr(e),true)}finally{gBusy=false;b.disabled=false}};
  if(g==='inv'||g==='ask'){const mail=(g==='ask'?gAsk:$('gI').value).trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail))return gSay('先填對方完整的 Gmail，例如 abc@gmail.com。',true);
@@ -1017,9 +1017,10 @@ setInterval(popAsk,5000);
 navigator.serviceWorker?.addEventListener('message',e=>{if(e.data?.go==='users'&&cloud.admin()){$('dlg').close();cloud.sync().catch(()=>{});gGo('ad')}});
 /* iPhone 用瀏覽器開時，提醒一次可以加到主畫面 */
 (()=>{let seen=true;try{seen=!!localStorage.getItem('ledger-home')}catch{}if(seen||!cloud.push.ios()||navigator.standalone)return;
- const d=document.createElement('section');d.className='card';d.innerHTML='<h2>加到主畫面，像 App 一樣打開</h2><p style="margin-top:4px">按瀏覽器的「分享」，選「加入主畫面」。之後從圖示打開，登入一次就會一直保持登入。</p><button type="button" class="btn" style="margin-top:12px">知道了</button>';
+ const d=document.createElement('section');d.className='card';d.id='hmC';d.innerHTML='<h2>加到主畫面，像 App 一樣打開</h2><p style="margin-top:4px">按瀏覽器的「分享」，選「加入主畫面」。之後從圖示打開，登入一次就會一直保持登入。</p><button type="button" class="btn" style="margin-top:12px">知道了</button>';
  d.querySelector('button').onclick=()=>{try{localStorage.setItem('ledger-home','1')}catch{}d.remove()};$('guess').closest('.sec').before(d)})();
 function drawShare(){
+ if(setOK)drawGd();
  if(setOK&&goT){const k=goT;goT='';if(k==='users'&&cloud.admin()){ivT=true;setTimeout(()=>gGo('ad'),0)}}
  if(setOK)setTimeout(popAsk,300);
  if(setOK&&!ivT&&cloud.inv().length&&!$('acc').open&&!$('dlg').open){ivT=true;setTimeout(()=>gGo('iv'),0)}
@@ -1205,6 +1206,37 @@ async function onK(b){
 }
 const gGo2=k=>{gM=gE=gAsk=gT=spA='';goAcc(k)};
 setInterval(()=>{if(setOK&&cloud.admin()&&cloud.ready()&&!document.hidden&&Date.now()-hlT>6*36e5){hlT=Date.now();loadH().catch(e=>console.error(e))}},4000);
+/* 操作介紹：手繪圖，左右滑。圖由 guide/draw.mjs 產生 */
+const GV='a2edc6a1',GD=[
+ ['rec','記一筆帳','#DDF0EC',['打上項目和金額，再按「記下」。','分類會自動選好。不對就按一下換掉，下次會記得。','要記薪水，先按右上角的「支出」，換成「收入」。','記錯了？到「個人」的「明細」按那一筆，就能修改或刪除。']],
+ ['scan','掃發票','#FBE4DC',['按輸入框旁邊的相機。','電子發票選「掃發票 QR Code」，一般收據選「用自己的 AI」。','把下面兩個 QR Code 都拍進去。發票壓平、拍近一點。','品項和金額會自動填好，看過沒問題再按「記下」。']],
+ ['quick','常用按鈕','#FFF0CC',['按一下常用按鈕，確認金額，再按「記下」。','按「調整按鈕」，可以新增自己常買的東西。','按「排序」，再按住右邊的三條線上下拖。排好按「完成」。']],
+ ['stat','看花了多少','#DDEAF7',['「個人」看自己的帳，「共同」看一起記的帳。','按箭頭換月份。按月份可以改看一整年，或自己選日期。','圓餅圖看錢花在哪一類。右上角可以換成長條圖。','按「明細」，看每一筆花了什麼。']],
+ ['share','共同帳本','#E3F0D6',['到「設定」的「共同」，按帳本旁邊的「修改」。','填對方的 Gmail，按「送出邀請」，再把網址傳給他。','他用這個 Gmail 登入，按「加入」，就能一起記。','記帳時打開「加入共同」，選好帳本，大家都看得到這一筆。']],
+ ['split','拆帳','#E9E4F6',['到「拆帳」按「新增活動」，填名稱和一起去的人。','誰買了什麼、多少錢，都按「記一筆採買」記進去。','網站會算好誰要給誰。收到錢後，按「確認收到」。','想一起記，就在「邀請朋友」產生代碼。朋友輸入後，你按「同意」。']],
+ ['home','加到手機主畫面','#DCEEF2',['iPhone：用 Safari 打開網站，按「分享」。|沒看到的話，先按右下角的「⋯」。','往下滑，選「加入主畫面」，再按「加入」。','Android：用 Chrome 打開，按右上角三個點，選「加到主畫面」。|有些手機寫「新增至主畫面」，再選「安裝」。','以後按這個圖示打開，就像一般的 App。']],
+ ['safe','備份和救援碼','#FFF0CC',['救援碼是備用鑰匙，抄下來收好，不要傳給別人。','在「設定」的「帳號管理」，可以再看救援碼，也能下載備份。','刪錯了？到「設定」的「最近刪除」，7 天內都能救回。']],
+ ['admin','管理者','#F8DFEB',['有人申請時會跳出來問你。是認識的人就按「同意」，一次就好。','每個月到「設定」的「備份和用量」，下載一份到電腦。'],1]];
+let gdT='rec',gdI=0;
+const gdL=()=>GD.filter(t=>!t[4]||cloud.admin()),gdP=n=>`guide/${n}.svg?v=${GV}`;
+ACC.gd=()=>`<div class="top ahero sm"><h1>操作介紹</h1><p>想學哪一個，就按哪一格。</p></div><div class="gdg">${gdL().map(([k,t,c])=>`<button type="button" data-g="g-${k}" style="background:${c}"><img src="${gdP('c-'+k)}" alt="" width="148" height="100"><b>${t}</b></button>`).join('')}</div>`;
+ACC.gt=()=>{const[k,t,c,L]=GD.find(x=>x[0]===gdT);gdI=0;queueMicrotask(gdOn);
+ return`<div class="top ahero sm"><h1>${t}</h1></div><div class="gds" id="gdS" tabindex="0" role="group" aria-label="${t}，共 ${L.length} 張圖，可以左右滑">${L.map((s,i)=>{const[a,b]=s.split('|');return`<figure><img src="${gdP(k+'-'+(i+1))}" alt="" width="320" height="300" style="background:${c}"><figcaption>${a}${b?`<small>${b}</small>`:''}</figcaption></figure>`}).join('')}</div>
+ <div class="gdn"><button type="button" class="btn" data-g="g--1">上一張</button><span id="gdC" role="status"></span><button type="button" class="btn go" data-g="g-+1"></button></div>`};
+const gdN=()=>{const s=$('gdS');if(!s)return;const n=s.children.length;$('gdC').textContent=`${gdI+1} / ${n}`;const[a,b]=document.querySelectorAll('.gdn button');a.style.visibility=gdI?'':'hidden';b.textContent=gdI<n-1?'下一張':'回目錄'};
+const gdOn=()=>{const s=$('gdS');if(!s)return;gdN();s.addEventListener('scroll',()=>{const i=Math.round(s.scrollLeft/s.clientWidth);if(i!==gdI){gdI=i;gdN()}},{passive:true})};
+function onGd(b){
+ const g=b.dataset.g.slice(2);
+ if(g==='+1'||g==='-1'){const s=$('gdS'),i=gdI+ +g;if(i>=s.children.length)return goAcc('',-1);s.scrollTo({left:Math.max(0,i)*s.clientWidth,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});return}
+ gdT=g;goAcc('gt');
+}
+/* 新朋友第一次打開時的小卡片；看過或按「知道了」就不再出現 */
+const gdC=document.createElement('section');gdC.className='card gdw';gdC.hidden=true;
+gdC.innerHTML=`<img alt="" width="148" height="100"><div><h2>第一次用嗎？</h2><p>看圖學記帳、邀請朋友和拆帳。</p></div><span><button type="button" class="btn" data-x>知道了</button><button type="button" class="btn go" data-o>看操作介紹</button></span>`;
+$('guess').closest('.sec').before(gdC);
+gdC.onclick=e=>{const b=e.target.closest('button');if(!b||!can())return;gdC.hidden=true;saveS({gd:1});if('o'in b.dataset){accS=[];goAcc('gd')}};
+function drawGd(){const v=!set.gd&&monOK&&all().length<10;gdC.hidden=!v;if(v&&!gdC.firstChild.src)gdC.firstChild.src=gdP('c-hello');if($('hmC'))$('hmC').hidden=v}
+const gdW=setInterval(()=>{if(setOK&&monOK){clearInterval(gdW);drawGd()}},200);
 function start(d){if(d?.t){$('txt').value=d.t;kind=d.k||'out';kindT=!!d.q;share=!!d.s;chosen=d.c||null}draw();connect();wake()}
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>({t:$('txt').value,k:kind,c:chosen,q:kindT,s:share}));
