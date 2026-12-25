@@ -567,7 +567,7 @@ function drawSet(){
  theme();
  const cu=noB()?null:curB().id;
  {const f=document.activeElement,k=f?.name==='bkd'?f.dataset.u:null;$('books').innerHTML=books().map(b=>`<div class="bk ${b.id===cu?'on':b.h?'off':''}">${b.h?'<span></span>':`<label class="ck"><input type="checkbox" data-o="${esc(b.id)}" ${b.o===false?'':'checked'} aria-label="${esc(b.n)}，選單出現"></label>`}${seal(b)}<span><b>${esc(b.n)}</b><small>${esc(b.mem.length?['我',...b.mem].join('、'):'只有我')}${b.note||(b.h?'（已封存）':'')}</small></span>${b.h?'<span></span>':`<label class="ck"><input type="radio" name="bkd" data-u="${esc(b.id)}" ${b.id===cu?'checked':''} aria-label="${esc(b.n)}，設為常用預設"></label>`}<button data-e="${esc(b.id)}" aria-label="修改${esc(b.n)}">修改</button></div>`).join('');if(k)[...document.getElementsByName('bkd')].find(x=>x.dataset.u===k)?.focus()}
- $('accR').innerHTML=`<button class="arow" data-s="me"><span class="who">${ava('width:44px;height:44px;border-radius:16px;font-size:19px')}<span><b>${esc(me().n)}</b><br><span class="mu">${esc(cloud.email)}</span></span></span><span>帳號管理</span></button><button class="arow" data-s="split"><span>拆帳</span><span>打開</span></button><button class="arow" data-s="bin"><span>最近刪除</span><span>${binL().length} 筆</span></button>${cloud.admin()?`<button class="arow" data-s="ad"><span>管理使用者</span><span>${cloud.asks()?cloud.asks()+' 個申請':'查看'}</span></button>`:''}<a class="arow" href="privacy.html"><span>隱私說明</span><span>查看</span></a><button class="arow" data-s="out"><span>登出</span></button>`;
+ $('accR').innerHTML=`<button class="arow" data-s="me"><span class="who">${ava('width:44px;height:44px;border-radius:16px;font-size:19px')}<span><b>${esc(me().n)}</b><br><span class="mu">${esc(cloud.email)}</span></span></span><span>帳號管理</span></button><button class="arow" data-s="bin"><span>最近刪除</span><span>${binL().length} 筆</span></button>${cloud.admin()?`<button class="arow" data-s="ad"><span>管理使用者</span><span>${cloud.asks()?cloud.asks()+' 個申請':'查看'}</span></button>`:''}<a class="arow" href="privacy.html"><span>隱私說明</span><span>查看</span></a><button class="arow" data-s="out"><span>登出</span></button>`;
  $('tint').checked=!!set.tint;
  const cs=cats(catK);
  const srt=(l,n)=>{const b=$(l==='cats'?'cSort':'qSort'),o=sorting===l;b.textContent=o?'完成':'排序';b.classList.toggle('go',o);b.hidden=n<2;$(l==='cats'?'cAdd':'qAdd').hidden=o};
@@ -583,7 +583,7 @@ function drawSet(){
 function draw(){drawShare();drawForm();drawTap();drawOver();drawSet()}
 /* 看收入時換淺色系 */
 function theme(){document.documentElement.dataset.k=tab==='main'?shown():tab==='spl'||tab==='bin'?'out':tab==='set'?$('setK').hidden?'out':catK:barK}
-function show(t){tab=t;pane='p';sorting=null;setP='a';setQ='own';drawSet();filt=null;lim=150;theme();for(const[i,k]of[['tabMain','main'],['tabMe','me'],['tabCo','co'],['tabSet','set']])$(i).setAttribute('aria-current',k===t);$('main').hidden=t!=='main';$('over').hidden=t!=='me'&&t!=='co';$('set').hidden=t!=='set';$('spl').hidden=t!=='spl';$('bin').hidden=t!=='bin';if(t==='bin'){$('tabSet').setAttribute('aria-current',true);drawBin()}if(t==='spl'){$('tabSet').setAttribute('aria-current',true);drawSplit()}drawOver();scrollTo(0,0)}
+function show(t){tab=t;pane='p';sorting=null;setP='a';setQ='own';drawSet();filt=null;lim=150;theme();for(const[i,k]of[['tabMain','main'],['tabMe','me'],['tabCo','co'],['tabSpl','spl'],['tabSet','set']])$(i).setAttribute('aria-current',k===t);$('main').hidden=t!=='main';$('over').hidden=t!=='me'&&t!=='co';$('set').hidden=t!=='set';$('spl').hidden=t!=='spl';$('bin').hidden=t!=='bin';if(t==='bin'){$('tabSet').setAttribute('aria-current',true);drawBin()}if(t==='spl')drawSplit();drawOver();scrollTo(0,0)}
 
 /* 修改視窗 */
 function dialog(title,body,acts,ok,okT='儲存',noT='取消',after){
@@ -810,12 +810,11 @@ function onCode(ev){
  if(evs[DEMO]||wait)return er('示範活動已經加入或在等同意了。');er('');askJoin(true);
 }
 function drawSplit(){
- const e=evI&&evs[evI]&&!evs[evI].x?{...evs[evI],id:evI}:null;const J1=evI===DEMO;$('spE').hidden=!e||J1;$('spT').hidden=!!e;
+ const e=evI&&evs[evI]&&!evs[evI].x?{...evs[evI],id:evI}:null;const J1=evI===DEMO;$('spE').hidden=!e||J1;$('spT').hidden=true;$('spB').parentNode.hidden=!e;
  for(const b of $('spT').children)b.setAttribute('aria-selected',b.dataset.p===spP);
  if(!e){
   evI=null;const l=evL();if(spP==='j')return drawJoin(l);
-  $('spH').innerHTML='<h1>拆帳</h1><p class="mu" style="margin-top:4px">各自先買，再算誰要給誰多少。</p><button class="go" data-n="ev">新增活動</button>';
-  $('spC').innerHTML=l.map(evCard).join('')||`<section class="card"><p class="mu">${evOK?'還沒有活動。烤肉、聚餐、旅行都可以新增一場。':'讀取中…'}</p></section>`;
+  drawEvs(l);
   return;
  }
  const c=calc(e),t=mineT(c.bal.me),it=live(e.it),pay=live(e.pay),done=c.sum&&!c.to.length;
@@ -1099,6 +1098,15 @@ async function onG(b){
 $('acc').addEventListener('click',e=>{const b=e.target.closest?.('[data-g]');if(b){e.stopPropagation();onG(b)}else if(gTop()&&!e.target.closest('.abar')&&!e.target.closest('[data-s]'))e.stopPropagation()},true);
 $('acc').addEventListener('input',e=>{if(e.target.id==='gI')e.stopPropagation()},true);
 $('acc').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='gI'&&!e.isComposing){e.preventDefault();$('accB').querySelector('[data-g=inv],[data-g=uadd]')?.click()}},true);
+/* 拆帳首頁：先看總共要收、要給多少，沒結清的排前面 */
+function drawEvs(l){
+ let inn=0,out=0;const A=[],B=[];for(const e of l){const c=calc(e),v=Number(c.bal.me);if(v>0)inn+=v;else out-=v;(c.sum&&!c.to.length?B:A).push(e)}
+ $('spH').innerHTML=`<h1>拆帳</h1>${l.length?`<div class="nt"><span><small>要收回</small><b>${m2(inn)}</b></span><span><small>要給別人</small><b>${m2(out)}</b></span></div>`:'<p class="mu" style="margin:4px 0 16px">各自先買，再算誰要給誰多少。</p>'}<div class="bt2"><button type="button" class="go" data-n="ev">新增活動</button><button type="button" class="w" data-soon>輸入代碼<small>即將開放</small></button></div>`;
+ const g=(t,x)=>x.length?`<h2 class="sh3">${t}</h2>${x.map(evCard).join('')}`:'';
+ $('spC').innerHTML=g('還沒結清',A)+g('已結清',B)||`<section class="card"><p class="mu">${evOK?'還沒有活動。烤肉、聚餐、旅行都可以新增一場。':'讀取中…'}</p></section>`;
+}
+on('tabSpl','click',()=>tab==='spl'?openSplit():show('spl'));
+on('spH','click',e=>{if(!pickB(e,'[data-soon]'))return;dialog('輸入代碼','<p>朋友建立活動後給你 4 個字的代碼，輸入就能加入同一場，一起記誰買了什麼。</p><p class="mu" style="margin-top:8px">這個功能還在做，做好後就能用。現在可以先由一個人建立活動，把大家的名字加進去。</p>',[],async()=>{},'知道了');$('dA').querySelector('[data-x]').hidden=true});
 /* 設定、共同：收到的邀請與可以帶走的帳 */
 let ivT=false,goT=cloud.go;const popped=new Set;let popB=false;
 /* 有新的申請：網站開著時直接跳出來問 */
