@@ -168,7 +168,7 @@ function store({uid,K}){
 
 /* 共同帳本：每本一把鑰匙，用每位成員的公開鑰匙各鎖一份。app.js 只拿到解開後的帳。 */
 function shared({uid,email,nick},db,b){
- const G=new Map,subs=new Set,EC={name:'ECDH',namedCurve:'P-256'};let inv=[],copies=[],admin=false,asks=0,prv=null,going=null,sig='',live=[],ready=false;
+ const G=new Map,X=new Map,subs=new Set,EC={name:'ECDH',namedCurve:'P-256'};let inv=[],copies=[],admin=false,asks=0,prv=null,going=null,sig='',live=[],ready=false,last=null,waits=[];
  const str=(x,n)=>typeof x==='string'?x.slice(0,n):'',set=()=>db.peek(b+'settings')||{};
  const rpc=async(n,a)=>{const r=await sb.rpc('lg_'+n,a);if(r.error){const m=r.error.message||'';throw Object.assign(new Error(m),{code:/^(stale|denied|closed|no access)$/.test(m)?m:/too many/.test(m)?'quota_exceeded':'unavailable'})}return r.data};
  const tell=()=>subs.forEach(f=>{try{f()}catch(e){console.error(e)}});
@@ -192,27 +192,37 @@ function shared({uid,email,nick},db,b){
   if(typeof d.iv==='string')o.iv=str(d.iv,20);if(typeof d.bn==='string'&&d.bn)o.bn=str(d.bn,12);
   if(Array.isArray(d.it)){const it=d.it.slice(0,300).filter(x=>isO(x)&&num(x.a)).map(x=>({n:str(x.n,60),a:x.a,c:str(x.c,40),...(x.m?{m:str(x.m,60)}:{})}));if(it.length)o.it=it}return o};
 
+ /* 拆帳活動：名單、採買、已收到的錢 */
+ const pid=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(x)&&x!=='me'?x:'';
+ const cleanX=m=>{const S=new Set;return{n:str(m?.n,20)||'拆帳活動',d:/^\d{4}-\d\d-\d\d$/.test(m?.d)?m.d:'2026-01-01',at:num(m?.at)?m.at:0,ps:(Array.isArray(m?.ps)?m.ps:[]).slice(0,50).filter(p=>pid(p?.id)&&!S.has(p.id)&&S.add(p.id)).map(p=>({id:p.id,n:str(p.n,12)||'？'}))}};
+ const cleanB=d=>{if(!isO(d)||!num(d.a)||d.a<=0||d.a>=1e10)return null;const a=Math.round(d.a*100)/100,at=num(d.at)?d.at:0;
+  if(d.y==='p')return pid(d.f)&&pid(d.t)&&d.f!==d.t?{y:'p',f:d.f,t:d.t,a,at}:null;
+  const w=Array.isArray(d.w)?[...new Set(d.w.slice(0,50).map(pid).filter(Boolean))]:[];return pid(d.p)?{y:'b',p:d.p,n:str(d.n,30),a,w:w.length?w:null,at}:null};
+ const metaC=k=>k==='split'?cleanX:cleanM,rowC=o=>o.split?cleanB:cleanE;
+
  /* ---- 同步 ---- */
  async function pull(o){for(;;){const l=await rpc('pull',{p_gid:o.id,p_after:o.have});for(const r of l){
-   if(r.gone)o.E.set(r.id,{gone:true,rev:r.rev});else{let d=null;try{d=cleanE(await unseal(o.K,eAad(o.id,r.id),r))}catch{}o.E.set(r.id,{d,u:r.u,rev:r.rev,del:r.del?Date.parse(r.del):0})}
+   if(r.gone)o.E.set(r.id,{gone:true,rev:r.rev});else{let d=null;try{d=rowC(o)(await unseal(o.K,eAad(o.id,r.id),r))}catch{}o.E.set(r.id,{d,u:r.u,rev:r.rev,del:r.del?Date.parse(r.del):0})}
    o.have=Math.max(o.have,r.seq)}if(l.length<500)return}}
  const sync=()=>going??=(async()=>{try{
   if(!ready)await start();
-  const s=await rpc('sync'),seen=new Set;admin=!!s.admin;asks=s.asks||0;
-  for(const g of s.groups){seen.add(g.id);let o=G.get(g.id);if(!o)G.set(g.id,o={id:g.id,E:new Map,have:0,N:new Map,names:new Map});
-   Object.assign(o,{owner:g.owner,rev:g.rev,arch:g.arch,gone:g.gone?Date.parse(g.gone):0,k:g.k,mem:g.mem,inv:g.inv});
+  const z=await rpc('sync',{p_have:last?.sig||''}),s=z.same?last:last=z,seen=new Set;admin=!!s.admin;asks=s.asks||0;
+  waits=s.wait||[];
+  for(const g of s.groups){seen.add(g.id);const Z=g.kind==='split'?X:G;let o=Z.get(g.id);if(!o)Z.set(g.id,o={id:g.id,split:g.kind==='split',E:new Map,have:0,N:new Map,names:new Map});
+   Object.assign(o,{owner:g.owner,rev:g.rev,arch:g.arch,gone:g.gone?Date.parse(g.gone):0,k:g.k,mem:g.mem,inv:g.inv,code:g.code||null,asks:g.asks||[]});
    if(!o.K&&g.k)try{o.K=await keysOf(await open(g.k,g.id))}catch(e){console.error(e)}
    if(!o.K)continue;
-   if(o.mct!==g.ct){try{o.meta=cleanM(await unseal(o.K,mAad(g.id,'meta'),g))}catch{o.meta=cleanM()}o.mct=g.ct}
+   if(o.mct!==g.ct){const C=metaC(g.kind);try{o.meta=C(await unseal(o.K,mAad(g.id,'meta'),g))}catch{o.meta=C()}o.mct=g.ct}
    for(const m of g.mem)if(m.ct&&o.N.get(m.u)!==m.ct){try{o.names.set(m.u,cleanN(await unseal(o.K,mAad(g.id,m.u),m)))}catch{}o.N.set(m.u,m.ct)}
    if(o.have<g.seq)await pull(o);
    for(const m of g.mem)if(!m.key&&!m.left&&m.pub)try{await rpc('give',{p_gid:g.id,p_uid:m.u,p_k:await lock(await open(g.k,g.id),m.pub,g.id,m.u)});m.key=true}catch(e){console.error(e)}
    const w=cleanN(nick()),h=o.names.get(uid);if(!h||h.n!==w.n||h.c!==w.c)try{const x=await seal(o.K,mAad(g.id,uid),w);await rpc('nick',{p_gid:g.id,p_iv:x.iv,p_ct:x.ct});o.names.set(uid,w);o.N.set(uid,x.ct)}catch(e){console.error(e)}}
-  for(const k of[...G.keys()])if(!seen.has(k))G.delete(k);
-  const look=async x=>{if(!x.k)return null;try{return cleanM(await unseal(await keysOf(await open(x.k,x.gid)),mAad(x.gid,'meta'),x))}catch{return null}};
-  inv=await Promise.all(s.inv.map(async i=>({gid:i.gid,from:str(i.from,200),meta:await look(i)})));
+  for(const Z of[G,X])for(const k of[...Z.keys()])if(!seen.has(k))Z.delete(k);
+  for(const o of X.values())if(o.K&&o.owner===uid&&!o.gone){const old=[...o.E].filter(([,x])=>x.d?.y==='b'&&x.del&&Date.now()-x.del>7*864e5).map(x=>x[0]);if(old.length)await purge(o,old).catch(e=>console.error(e))}
+  const look=async x=>{if(!x.k)return null;try{return metaC(x.kind)(await unseal(await keysOf(await open(x.k,x.gid)),mAad(x.gid,'meta'),x))}catch{return null}};
+  inv=await Promise.all(s.inv.map(async i=>({gid:i.gid,kind:i.kind==='split'?'split':'book',from:str(i.from,200),meta:await look(i)})));
   copies=await Promise.all(s.copies.map(async c=>({gid:c.gid,k:c.k,until:Date.parse(c.until),meta:await look(c)||cleanM()})));
-  const q=JSON.stringify([s,[...G.values()].map(o=>[o.have,!!o.K,[...o.names]]),nick()]);if(q!==sig){sig=q;fresh();tell()}
+  const q=JSON.stringify([s,[...G.values(),...X.values()].map(o=>[o.have,!!o.K,[...o.names]]),nick()]);if(q!==sig){sig=q;fresh();tell()}
  }finally{going=null}})();
  /* 剛做完一個動作：如果有同步正在跑，等它跑完再同步一次，才會看到最新的 */
  const resync=async()=>{if(going)await going.catch(()=>{});return sync()};
@@ -231,7 +241,7 @@ function shared({uid,email,nick},db,b){
  const strip=v=>{const{sh,b:_,by,ot,ow,lk,del,id,sub,whole,...d}=v;return d};
  async function gput(o,ops){
   const L=[...ops];for(let at=0;at<L.length;at+=200)for(let n=0;;n++){
-   const rows=[],aft=[];for(const[id,f]of L.slice(at,at+200)){const cur=o.E.get(id),r=f(cur&&!cur.gone?cur:null);if(!r)continue;const d=cleanE(r.d);if(!d)throw fail({message:'bad'});rows.push({id,...await seal(o.K,eAad(o.id,id),d),rev:cur?.rev||0,...(r.del?{del:true}:{})});aft.push([id,{d,u:cur&&!cur.gone?cur.u:uid,rev:(cur?.rev||0)+1,del:r.del?cur?.del||Date.now():0}])}
+   const rows=[],aft=[];for(const[id,f]of L.slice(at,at+200)){const cur=o.E.get(id),r=f(cur&&!cur.gone?cur:null);if(!r)continue;const d=rowC(o)(r.d);if(!d)throw fail({message:'bad'});rows.push({id,...await seal(o.K,eAad(o.id,id),d),rev:cur?.rev||0,...(r.del?{del:true}:{})});aft.push([id,{d,u:cur&&!cur.gone?cur.u:uid,rev:(cur?.rev||0)+1,del:r.del?cur?.del||Date.now():0}])}
    if(!rows.length)break;
    try{await rpc('put',{p_gid:o.id,p_rows:rows})}catch(e){if(e.code!=='stale'||n>5)throw e;await pull(o);continue}
    for(const[id,x]of aft)o.E.set(id,x);break}
@@ -268,11 +278,46 @@ function shared({uid,email,nick},db,b){
  const col={doc:m=>({get:async()=>S1(m,{}),set:d=>write(m,d),update:d=>write(m,d)}),onSnapshot:f=>{let l;return on(()=>{const M=[...months()].sort((a,z)=>a[0]<z[0]?-1:1),q=JSON.stringify(M);if(q!==l){l=q;f({docs:M.map(([m,d])=>S1(m,d)),metadata:{fromCache:false}})}})}};
 
  /* ---- 動作 ---- */
- const get=gid=>{const o=G.get(gid);if(!o)throw Object.assign(new Error('denied'),{code:'denied'});return o};
+ const get=gid=>{const o=G.get(gid)||X.get(gid);if(!o)throw Object.assign(new Error('denied'),{code:'denied'});return o};
  async function make(meta){const id=crypto.randomUUID(),raw=rnd(32),K=await keysOf(raw),m=await seal(K,mAad(id,'meta'),cleanM(meta)),n=await seal(K,mAad(id,uid),cleanN(nick()));
   await rpc('new',{p_gid:id,p_iv:m.iv,p_ct:m.ct,p_k:await lock(raw,myPub,id,uid),p_miv:n.iv,p_mct:n.ct});return id}
  const act=async(n,a)=>{const r=await rpc(n,a);await resync().catch(()=>{});return r};
  const listOf=(o)=>[...o.E].filter(([,x])=>x.d&&!x.del).map(([id,x])=>({...x.d,by:x.u,who:x.d.bn||nameOf(o,x.u).n,mine:x.u===uid}));
+ /* ---- 拆帳：給 app.js 的樣子和「只有自己用」的活動一樣，自己的編號換成 me ---- */
+ const SE=b+'split/events/',mine=()=>db.peek(b+'split/mine')||{},seatOf=(o,u)=>o.mem.find(m=>m.u===u&&!m.left)?.seat||'';
+ const xget=gid=>{const o=X.get(gid);if(!o)throw Object.assign(new Error('denied'),{code:'denied'});return o};
+ const evOf=o=>{
+  const own=o.owner===uid,base={g:true,own,ok:!!o.K,x:!!o.gone,gone:o.gone,code:own&&o.code?{c:o.code.c,until:Date.parse(o.code.until)}:null,asks:o.asks.map(a=>({u:a.u,email:a.email})),inv:o.inv};
+  if(!o.K)return{...base,n:'拆帳活動',d:'2026-01-01',at:0,ps:[],it:{},pay:{},rec:null,mem:[]};
+  const my=seatOf(o,uid),f=x=>x===my?'me':x,ps=o.meta.ps.map(p=>({id:f(p.id),n:p.n})),it={},pay={},seen=new Set(ps.map(p=>p.id)),need=l=>l.forEach(i=>{if(!seen.has(i)){seen.add(i);ps.push({id:i,n:'已移除的人'})}});
+  for(const[id,x]of o.E){if(!x.d||x.del)continue;const{y,...d}=x.d,k={by:x.u,ed:own||x.u===uid,at:d.at};
+   if(y==='p'){pay[id]={f:f(d.f),t:f(d.t),a:d.a,...k};need([f(d.f),f(d.t)])}else{it[id]={p:f(d.p),n:d.n,a:d.a,w:d.w&&d.w.map(f),...k};need([f(d.p),...(d.w||[]).map(f)])}}
+  return{...base,n:o.meta.n,d:o.meta.d,at:o.meta.at,ps,it,pay,rec:mine()[o.id]||null,seat:ps.some(p=>p.id==='me'),
+   mem:o.mem.filter(m=>!m.left).map(m=>({u:m.u,n:nameOf(o,m.u).n,me:m.u===uid,own:m.u===o.owner,seat:m.seat?f(m.seat):'',email:m.email||'',key:m.key}))}};
+ const split={
+  list:()=>Object.fromEntries([...X.values()].map(o=>[o.id,evOf(o)])),wait:()=>waits,
+  /* 自己用的活動變成可以一起記。中途斷線再按一次，會接著做完，不會變成兩場 */
+  share:async id=>{const e=db.peek(SE+id);if(!e||e.x&&!e.to)throw fail({message:'gone'});let gid=e.to&&X.has(e.to)?e.to:'';
+   if(!gid){const seat='s'+hex(rnd(6)),me=cleanN(nick()).n;gid=crypto.randomUUID();
+    const meta=cleanX({n:e.n,d:e.d,at:e.at||Date.now(),ps:e.ps.map(p=>p.id==='me'?{id:seat,n:e.ps.some(q=>q.id!=='me'&&q.n===me)?[...me].slice(0,9).join('')+'(建)':me}:p)}),raw=rnd(32),K=await keysOf(raw),m=await seal(K,mAad(gid,'meta'),meta),n=await seal(K,mAad(gid,uid),cleanN(nick()));
+    await db.write(SE+id,{to:gid},false);
+    await rpc('split',{p_gid:gid,p_iv:m.iv,p_ct:m.ct,p_k:await lock(raw,myPub,gid,uid),p_miv:n.iv,p_mct:n.ct,p_seat:seat});await resync()}
+   const o=xget(gid),my=seatOf(o,uid),f=x=>x==='me'?my:x,ops=new Map,add=(i,d)=>ops.set(i,cur=>cur?null:{d});
+   for(const[i,x]of Object.entries(e.it||{}))if(x)add(i,{y:'b',p:f(x.p),n:x.n,a:x.a,w:x.w&&x.w.map(f),at:x.at});
+   for(const[i,x]of Object.entries(e.pay||{}))if(x)add(i,{y:'p',f:f(x.f),t:f(x.t),a:x.a,at:x.at});
+   if(ops.size)await gput(o,ops);if(e.rec)await db.write(b+'split/mine',{[gid]:e.rec},false);await db.write(SE+id,{x:true},false);await resync().catch(()=>{});tell();return gid},
+  write:async(gid,p)=>{const o=xget(gid),my=seatOf(o,uid),f=x=>x==='me'?my:x,ops=new Map;
+   if('x'in p)return act('state',{p_gid:gid,p_to:p.x?'gone':'back'});
+   if('rec'in p)await db.write(b+'split/mine',{[gid]:p.rec},false);
+   if(p.ps||p.n||p.d)for(let n=0;;n++){const m=cleanX({...o.meta,...(p.n?{n:p.n}:{}),...(p.d?{d:p.d}:{}),...(p.ps?{ps:p.ps.map(q=>q.id==='me'?{id:my,n:o.meta.ps.find(z=>z.id===my)?.n}:q)}:{})}),x=await seal(o.K,mAad(gid,'meta'),m);
+    try{await rpc('edit',{p_gid:gid,p_iv:x.iv,p_ct:x.ct,p_rev:o.rev});break}catch(e){if(e.code!=='stale'||n>2)throw e;await resync()}}
+   for(const[k,y]of[['it','b'],['pay','p']])for(const[i,x]of Object.entries(p[k]||{}))ops.set(i,x===null?cur=>cur&&{d:cur.d,del:true}:y==='p'?cur=>cur&&!cur.del?null:{d:{y,f:f(x.f),t:f(x.t),a:x.a,at:x.at}}:()=>({d:{y,p:f(x.p),n:x.n,a:x.a,w:x.w&&x.w.map(f),at:x.at}}));
+   if(ops.size)await gput(o,ops);tell();if(p.ps||p.n||p.d)await resync().catch(()=>{})},
+  /* 兩個人同時按「確認收到」時，編號會一樣，所以只會記一次 */
+  payId:(gid,f,t)=>{const o=xget(gid),my=seatOf(o,uid),q=x=>x==='me'?my:x,a=q(f),c=q(t);let n=0;for(const x of o.E.values())if(x.d?.y==='p'&&x.d.f===a&&x.d.t===c)n++;let h=2166136261,z=5381;for(const ch of`${a}|${c}|${n}`){h=Math.imul(h^ch.charCodeAt(0),16777619)>>>0;z=Math.imul(z,33)+ch.charCodeAt(0)>>>0}return'y'+h.toString(36)+z.toString(36)},
+  code:(gid,on)=>act('code',{p_gid:gid,p_on:on}),join:c=>act('join',{p_code:c}),unask:gid=>act('unask',{p_gid:gid}),seat:(gid,i)=>act('seat',{p_gid:gid,p_seat:i}),
+  let:async(gid,u,yes)=>{const o=xget(gid),a=o.asks.find(q=>q.u===u);if(!a)throw Object.assign(new Error('denied'),{code:'denied'});return act('let',{p_gid:gid,p_uid:u,p_k:yes?await lock(await open(o.k,gid),a.pub,gid,u):null,p_yes:yes})}
+ };
  const api={
   books:()=>live,alias,uid,inv:()=>inv,copies:()=>copies,admin:()=>admin,asks:()=>asks,ready:()=>ready,
   who:(gid,u)=>{const o=G.get(gid);return o?nameOf(o,u).n:'成員'},many:gid=>(G.get(gid)?.mem.length||0)>1,
@@ -280,7 +325,7 @@ function shared({uid,email,nick},db,b){
   upgrade:async(x,rest)=>{const id=await make(x),s=set();await db.write(b+'settings',{books:rest.filter(q=>!q.g).map(({note,...q})=>q),moved:{[x.id]:id},gp:{[id]:{p:x.p,o:x.o!==false}},...((s.book||'home')===x.id?{book:id}:{})},false);await resync();await tidy();return id},
   invite:async(gid,mail,ask)=>{const o=get(gid),r=await rpc('invite',{p_gid:gid,p_email:mail,p_ask:!!ask});if(r.s==='ok'&&r.pub)await rpc('invite_key',{p_gid:gid,p_email:mail,p_k:await lock(await open(o.k,gid),r.pub,gid,r.uid)});await resync().catch(()=>{});return r.s},
   uninvite:(gid,mail)=>act('uninvite',{p_gid:gid,p_email:mail}),
-  answer:async(gid,yes)=>{await act('answer',{p_gid:gid,p_yes:yes});if(yes){const own=[...db.all()].some(([p,d])=>p.startsWith(P)&&Object.values(d.e||{}).some(v=>v?.sh));await setW({book:gid,...(!set().books&&!own?{books:[]}:{})})}},
+  answer:async(gid,yes)=>{const sp=inv.find(i=>i.gid===gid)?.kind==='split';await act('answer',{p_gid:gid,p_yes:yes});if(yes&&!sp){const own=[...db.all()].some(([p,d])=>p.startsWith(P)&&Object.values(d.e||{}).some(v=>v?.sh));await setW({book:gid,...(!set().books&&!own?{books:[]}:{})})}},
   leave:(gid,u)=>act('leave',{p_gid:gid,p_uid:u}),owner:(gid,u)=>act('owner',{p_gid:gid,p_uid:u}),state:(gid,to)=>act('state',{p_gid:gid,p_to:to}),
   rename:async(gid,m)=>{const o=get(gid),n=cleanM(m);if(JSON.stringify(n)===JSON.stringify(o.meta))return;const x=await seal(o.K,mAad(gid,'meta'),n);await act('edit',{p_gid:gid,p_iv:x.iv,p_ct:x.ct,p_rev:o.rev})},
   log:async gid=>{const o=get(gid),l=await rpc('log',{p_gid:gid}),un=async(r,i,c)=>{if(!r[c])return null;try{return r.eid?cleanE(await unseal(o.K,eAad(gid,r.eid),{iv:r[i],ct:r[c]})):cleanM(await unseal(o.K,mAad(gid,'meta'),{iv:r[i],ct:r[c]}))}catch{return null}};
@@ -292,7 +337,7 @@ function shared({uid,email,nick},db,b){
   /* 存成新的帳本：別人記的保留名字，不算進自己的支出 */
   adopt:async(l,meta)=>{const id=await make(meta);await resync();const o=get(id);await gput(o,new Map(l.map(({by,who,mine,...d})=>['c'+hex(rnd(10)),()=>({d:mine?d:{...d,my:0,bn:who}})])));tell();return id},
   users:()=>rpc('users'),user:async(m,to)=>{await rpc('user',{p_email:m,p_to:to});await resync().catch(()=>{})},
-  tidy,sync:resync,on:f=>{subs.add(f)}
+  split,tidy,sync:resync,on:f=>{subs.add(f)}
  };
  return{sync,settings,col,api,fresh};
 }
@@ -359,7 +404,7 @@ async function boot(){
  window.cloud={...sh.api,go,push,email:me.email,name:me.name,signOut:leave,backup:()=>backup(db,me.uid),restore:async o=>{const r=await restore(db,me.uid,o);await sh.api.tidy().catch(()=>{});return r},
   code:async()=>{const c=db.all().get(b+'recovery')?.code;if(!c)return false;document.body.classList.add('locked');G.hidden=false;await showCode(c,false);G.hidden=true;G.innerHTML='';document.body.classList.remove('locked');return true}};
  navigator.storage?.persist?.().catch(()=>{});
- await script('app.js?v=9ddf6a6729');G.hidden=true;G.innerHTML='';document.body.classList.remove('locked');
+ await script('app.js?v=124bb1d091');G.hidden=true;G.innerHTML='';document.body.classList.remove('locked');
 }
 boot().catch(e=>{console.error(e);if(isNet(e))return offline();oops('沒有連上帳本，請確認網路後再試一次。',undefined,`${e?.message||e}${e?.code?' '+e.code:''}${e?.why?' '+(/"(?:reason|status)":"(\w+)"/.exec(e.why)?.[1]||''):''}`)});
 })();

@@ -712,7 +712,7 @@ const ACC={
  prof:()=>prof(false),
  me:()=>`<div class="top ahero"><div class="who">${ava('')}<span><h1 style="margin:0">${esc(me().n)}</h1><p style="margin:0;overflow-wrap:anywhere">${esc(cloud.email)}</p></span></div></div>
   <section class="card"><button class="arow" data-s="prof"><span>暱稱和頭像</span><span>更改</span></button><button class="arow" data-s="code"><span>救援碼</span><span>查看</span></button></section>
-  <section class="card"><button class="arow" data-s="bak"><span>下載備份</span><span>下載</span></button><button class="arow" data-s="imp"><span>匯入備份</span><span>選檔案</span></button><p class="mu" style="margin-top:8px">備份檔只有個人的帳，共同帳本請到那一本裡下載。檔案沒有上鎖，請收好。</p></section>
+  <section class="card"><button class="arow" data-s="bak"><span>下載備份</span><span>下載</span></button><button class="arow" data-s="imp"><span>匯入備份</span><span>選檔案</span></button><p class="mu" style="margin-top:8px">備份檔有個人的帳和自己用的拆帳活動，共同帳本請到那一本裡下載。檔案沒有上鎖，請收好。</p></section>
   <section class="card" style="margin-bottom:28px"><button class="arow" data-s="out"><span style="font-weight:700">登出</span></button></section>`,
  out:()=>hero('要登出嗎？','帳都在雲端，下次用同一個 Google 登入就看得到。')+`<section class="card"><button class="big go" data-s="bye" style="margin-top:0">登出</button><button class="big btn" data-s="me" style="margin-top:10px">先不要</button></section>`};
 async function bakOut(){const o=cloud.backup();await dl.save({filename:'隨手記帳備份_'+back(0)+'.json',data:new Blob([JSON.stringify(o)],{type:'application/json'})});$('acc').close();toast('已下載備份')}
@@ -747,13 +747,6 @@ function goAcc(k,d=1){
 }
 /* 拆帳：每場活動一份資料；it 是採買，pay 是已確認收到的錢。內部用「分」計算，避免小數誤差 */
 let evC=null,evs={},evOK=false,evI=null;
-/* 加入別人：還沒有真帳號，邀請、代碼、加入的活動都只放在記憶體，不寫進資料庫 */
-const DEMO='~demo',J={};let spP='m',inv={},rq={},ivOn=true,wait=null;
-const mrg=(a,b)=>{const o={...a};for(const k in b)o[k]=b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])?mrg(o[k]||{},b[k]):b[k];return o};
-const putV=(id,d)=>{if(id===DEMO){evs[id]=J[id]=mrg(J[id],d);if(tab==='spl')drawSplit();return Promise.resolve()}return queue(()=>put(evC.doc(id),d))};
-const CH='23456789ABCDEFGHJKLMNPQRSTUVWXYZ',code=id=>{let h=2166136261;for(const c of id)h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;h=(h^h>>>15)>>>0;let o='';for(let i=0;i<4;i++){o+=CH[h&31];h>>>=5}return o};
-const OTH=()=>({n:'聖誕大餐',d:back(1),own:'小明',ps:['小明','小華','阿凱','小美'].map((n,i)=>({id:'d'+i,n})),it:{a:{p:'d0',n:'火鍋料',a:1200,w:null,at:1},b:{p:'d1',n:'飲料',a:360,w:null,at:2},c:{p:'d3',n:'蛋糕',a:640,w:null,at:3}},pay:{},rec:null});
-const evL=()=>Object.entries(evs).filter(x=>x[1]&&!x[1].x&&(x[0]===DEMO)===(spP==='j')).map(([id,e])=>({...e,id})).sort((a,b)=>a.d===b.d?b.at-a.at:a.d<b.d?1:-1);
 const live=m=>Object.entries(m||{}).filter(x=>x[1]).map(([id,x])=>({...x,id})).sort((a,b)=>a.at-b.at);
 const pn=(e,id)=>id==='me'?'你':e.ps.find(p=>p.id===id)?.n||'（已移除）';
 const m2=c=>money(c/100);
@@ -775,98 +768,8 @@ function calc(e){
  return{sum,paidBy,owe,net,bal,to};
 }
 const mineT=b=>b>0?['你要收回',m2(b)]:b<0?['你要給別人',m2(-b)]:null;
-const evCard=e=>{const c=calc(e),t=mineT(c.bal.me);return`<button class="card ev" data-e="${esc(e.id)}"><b>${esc(e.n)}${e.id===DEMO?' <span class="demo">示範</span>':''}</b><span class="r">${!c.sum?'還沒有採買':!c.to.length?'已結清':t?t[0]+' '+t[1]:'等別人結清'}</span><small>${span(e.d,e.d)}，${e.ps.length} 人</small><small class="r" style="font-weight:400">共 ${m2(c.sum)}</small></button>`};
-function drawJoin(l){
- if(!$('cdI')||!$('spH').contains($('cdI')))$('spH').innerHTML='<h1>拆帳</h1><p class="mu" style="margin-top:4px">輸入朋友給你的 4 位代碼。</p><form class="cdf" id="cdF"><input id="cdI" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="代碼" aria-describedby="cdE" placeholder="K7M4"><button class="go">加入</button></form><p id="cdE" role="status"></p>';
- $('spC').innerHTML=`<section class="card"><div class="sh"><h2>收到的邀請</h2><span class="demo">示範</span></div>${ivOn&&!wait&&!l.length?'<div class="ivr"><span>聖誕大餐<small>小明邀請你</small></span><span><button data-n="ivn">不要</button><button class="y" data-n="ivy">加入</button></span></div>':wait?`<div class="ivr"><span>聖誕大餐<small>已送出，等小明同意</small></span><span><button data-n="wx">取消</button><button class="y" data-n="wy">假裝小明同意</button></span></div>`:'<p class="mu">目前沒有邀請。</p>'}<p class="mu" style="margin-top:8px">這裡是試用畫面，還沒連到朋友，重新整理後會還原。</p></section>`+l.map(evCard).join('');
-}
-/* 加入前先看是哪一場，再選自己是誰 */
-function askJoin(byCode){
- const o=OTH();
- dialog('加入 '+o.n,`<p class="mu"><span class="demo">示範</span> ${esc(o.own)}開的，${span(o.d,o.d)}，${o.ps.length} 人</p><label>你是哪一位</label><div class="wh" id="fw">${o.ps.slice(1).map(p=>`<button type="button" data-p="${p.id}" aria-pressed="false">${esc(p.n)}</button>`).join('')}</div>${byCode?`<p class="mu" style="margin-top:12px">送出後，要等${esc(o.own)}同意才會加入。</p>`:''}`,[],async()=>{
-  const p=$('fw').querySelector('[aria-pressed=true]')?.dataset.p;if(!p)return'先選你是哪一位。';
-  if(byCode){wait=p;drawSplit();toast('已送出，等'+o.own+'同意')}else joinAs(p)},byCode?'送出':'加入');
- $('fw').onclick=q=>{const b=q.target.closest('button');if(b)for(const x of $('fw').children)x.setAttribute('aria-pressed',x===b)};
-}
-function joinAs(p){
- const o=OTH(),f=x=>x===p?'me':x;for(const k in o.it)o.it[k].p=f(o.it[k].p);
- o.ps=o.ps.map(q=>({...q,id:f(q.id)}));wait=null;evs[DEMO]=J[DEMO]={...o,at:Date.now()};evI=DEMO;drawSplit();scrollTo(0,0);toast('已加入 '+o.n);
-}
-/* 邀請朋友 */
-function invite(e){
- const c=code(e.id),q=()=>{const a=inv[e.id]||[];$('ivL').innerHTML=a.map((n,i)=>`<div class="ivr"><span>${esc(n)}<small>等對方同意</small></span><span><button type="button" data-v="${i}">取消</button></span></div>`).join('');
-  const w=e.ps.find(p=>p.id!=='me');$('ivR').innerHTML=rq[e.id]?`<p class="mu">${rq[e.id]==='y'?`已同意${esc(w.n)}加入。`:'已拒絕。'}</p>`:`<div class="ivr"><span>${esc(w.n)}<small>用代碼申請加入</small></span><span><button type="button" data-r="n">不要</button><button type="button" class="y" data-r="y">同意</button></span></div>`};
- dialog('邀請朋友',`<p class="mu"><span class="demo">示範</span> 還沒連到朋友，代碼先不要傳出去。</p><label>代碼</label><div class="cdb"><b>${c}</b><button type="button" class="btn" id="cdC">複製</button></div><label>對方的帳號<input id="fn" maxlength="40" autocomplete="off" autocapitalize="off" placeholder="帳號"></label><div id="ivL"></div><label>等你同意</label><div id="ivR"></div>`,[],async()=>{
-  const n=$('fn').value.trim();if(!n)return'先填對方的帳號。';const a=inv[e.id]=inv[e.id]||[];if(a.includes(n))return'已經邀請過這個帳號。';a.push(n);$('fn').value='';q();return' '},'送出邀請','關閉');
- q();
- $('cdC').onclick=async()=>{try{await navigator.clipboard.writeText(c);$('cdC').textContent='已複製'}catch{$('cdC').textContent='請手動抄下'}};
- $('ivL').onclick=v=>{const b=v.target.closest('button');if(b){inv[e.id].splice(b.dataset.v,1);q()}};
- $('ivR').onclick=v=>{const b=v.target.closest('button');if(b){rq[e.id]=b.dataset.r;q()}};
-}
-function onCode(ev){
- ev.preventDefault();if(!can())return;const v=$('cdI').value.toUpperCase().replace(/\s/g,''),er=t=>{$('cdE').textContent=t};
- if(v.length!==4||[...v].some(c=>!CH.includes(c)))return er('代碼是 4 位英文或數字，沒有 0、O、1、I。');
- if(Object.entries(evs).some(([id,x])=>id!==DEMO&&x&&!x.x&&code(id)===v))return er('這是你自己開的活動。');
- if(evs[DEMO]||wait)return er('示範活動已經加入或在等同意了。');er('');askJoin(true);
-}
-function drawSplit(){
- const e=evI&&evs[evI]&&!evs[evI].x?{...evs[evI],id:evI}:null;const J1=evI===DEMO;$('spE').hidden=!e||J1;$('spT').hidden=true;$('spB').parentNode.hidden=!e;
- for(const b of $('spT').children)b.setAttribute('aria-selected',b.dataset.p===spP);
- if(!e){
-  evI=null;const l=evL();if(spP==='j')return drawJoin(l);
-  drawEvs(l);
-  return;
- }
- const c=calc(e),t=mineT(c.bal.me),it=live(e.it),pay=live(e.pay),done=c.sum&&!c.to.length;
- $('spH').innerHTML=`<h1>${esc(e.n)}</h1><span class="n1">${!c.sum?'還沒有採買':done?'已結清':t?t[0]:'你這邊沒有要收或要給的'}</span>${c.sum&&!done&&t?`<b class="n2">${t[1]}</b>`:''}<p class="mu" style="margin-top:4px">${span(e.d,e.d)}，${e.ps.length} 人，共花 ${m2(c.sum)}</p><button class="go" data-n="it">記一筆採買</button>${J1?`<p class="mu" style="margin-top:10px">示範活動，${esc(e.own)}開的，重新整理後會清掉。</p>`:'<button class="inv" data-n="iv">邀請朋友</button>'}`;
- const ok='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.500 4.500L19 7.500"/></svg>';
- const rc=e.rec&&months[e.rec.m]?.[e.rec.id]?e.rec:null,my=c.owe.me/100;
- $('spC').innerHTML=(c.sum?`<section class="card"><div class="sh"><h2>誰給誰</h2></div>${c.to.map((x,i)=>`<div class="tr"><span>${esc(pn(e,x.f))} 給 ${esc(pn(e,x.t))}<b class="a">${m2(x.c)} 元</b></span>${J1&&x.t!=='me'?`<span class="mu">等${esc(pn(e,x.t))}確認</span>`:`<button data-ok="${i}" aria-label="確認${esc(pn(e,x.t))}收到${esc(pn(e,x.f))}的 ${m2(x.c)} 元">確認收到</button>`}</div>`).join('')}${pay.map(y=>`<div class="tr ok"><span>${ok}${esc(pn(e,y.t))}已收到${esc(pn(e,y.f))}的 ${money(y.a)} 元</span>${J1&&y.t!=='me'?'':`<button data-no="${esc(y.id)}">取消</button>`}</div>`).join('')}${!c.to.length&&!pay.length?'<p class="mu">大家剛好扯平，不用給錢。</p>':''}</section>`:'')+
- `<section class="card"><div class="sh"><h2>買了什麼</h2></div>${it.slice().reverse().map(x=>`<button class="row" data-i="${esc(x.id)}">${psl(e,x.p)}<span>${esc(x.n)}<small>${esc(pn(e,x.p))}買的，${x.w&&x.w.length<e.ps.length?esc(x.w.map(p=>pn(e,p)).join('、'))+' 分':'大家分'}</small></span><span class="amt">${money(x.a)}</span></button>`).join('')||'<p class="mu">按「記一筆採買」，填誰買了什麼、多少錢。</p>'}</section>`+
- (c.sum?`<section class="card"><div class="sh"><h2>每個人</h2></div><table class="pt"><thead><tr><th>人</th><th>買了</th><th>該出</th><th>結果</th></tr></thead><tbody>${e.ps.map(p=>`<tr><td>${esc(pn(e,p.id))}</td><td>${m2(c.paidBy[p.id])}</td><td>${m2(c.owe[p.id])}</td><td>${c.net[p.id]>0?'收 '+m2(c.net[p.id]):c.net[p.id]<0?'給 '+m2(-c.net[p.id]):'剛好'}</td></tr>`).join('')}</tbody></table>${my&&!J1?rc?rc.a===my?`<p class="mu" style="margin-top:10px">我的份 ${money(my)} 元已記進個人帳。</p>`:`<button class="btn" data-n="up" style="margin-top:10px">個人帳的金額改成 ${money(my)} 元</button>`:`<button class="btn" data-n="rec" style="margin-top:10px">把我的份 ${money(my)} 元記進個人帳</button>`:''}</section>`:'');
-}
 const psl=(e,id)=>{const i=Math.max(0,e.ps.findIndex(p=>p.id===id));return id==='me'?ava('width:40px;height:40px;border-radius:14px;font-size:18px'):`<span class="seal" style="background:${(a=>a[(i+a.length-1)*3%a.length])(COLORS.filter((_,k)=>k!==me().c))}" aria-hidden="true">${esc((/[\u4e00-\u9fff]$/.test(pn(e,id))?pn(e,id).slice(-1):one1(pn(e,id))).toUpperCase())}</span>`};
 function openSplit(id=null){evI=id;show('spl')}
-/* 活動：新增、修改 */
-function editEv(e){
- const row=p=>`<div class="pp" data-id="${esc(p.id)}"><input maxlength="12" autocomplete="off" aria-label="名字" placeholder="名字" value="${esc(p.n)}"><button type="button" aria-label="移除">移除</button></div>`;
- dialog(e?'修改活動':'新增活動',`<label>名稱<input id="fn" maxlength="20" placeholder="中秋烤肉" value="${esc(e?.n||'')}"></label><label>日期<input type="date" id="fd" value="${esc(e?.d||back(0))}"></label><label>還有誰（你已經算在裡面）</label><div id="pps">${(e?e.ps.filter(p=>p.id!=='me'):[{id:uid(),n:''},{id:uid(),n:''},{id:uid(),n:''}]).map(row).join('')}</div><button type="button" class="lnk" id="ppA">再加一位</button>`,
-  e?[['刪除',async()=>{const id=e.id;await putV(id,{x:true});evI=null;drawSplit();toast('已刪除 '+e.n,[['復原',()=>putV(id,{x:false}).catch(z=>toast(failMsg(z)))]])},'del']]:[],async()=>{
-   const n=$('fn').value.trim(),d=$('fd').value,ps=[...$('pps').children].map(q=>({id:q.dataset.id,n:q.querySelector('input').value.trim()})).filter(p=>p.n);
-   if(!n)return'先填活動名稱。';if(!d)return'請選日期。';if(!ps.length)return'至少要再加一個人。';if(new Set(ps.map(p=>p.n)).size<ps.length)return'有兩個人的名字一樣，請改一個。';
-   if(e){const now=evs[e.id],gone=e.ps.filter(p=>p.id!=='me'&&!ps.some(q=>q.id===p.id)),u=gone.find(p=>live(now.it).some(x=>x.p===p.id||x.w?.includes(p.id))||live(now.pay).some(y=>y.f===p.id||y.t===p.id));if(u)return`${u.n}有採買或收付紀錄，不能移除。`}
-   const id=e?e.id:uid(),v={n,d,ps:[{id:'me',n:'我'},...ps]};
-   await putV(id,e?v:{...v,it:{},pay:{},rec:null,x:false,at:Date.now()});evI=id;drawSplit();scrollTo(0,0)});
- $('ppA').onclick=()=>{$('pps').insertAdjacentHTML('beforeend',row({id:uid(),n:''}));$('pps').lastElementChild.querySelector('input').focus()};
- $('pps').onclick=q=>{const b=q.target.closest('button');if(b)b.parentNode.remove()};
-}
-/* 一筆採買 */
-function editBuy(e,x){
- const all=e.ps.map(p=>p.id),w=new Set(x?.w||all);
- dialog(x?'修改採買':'記一筆採買',`<label>誰買的<select id="fp">${e.ps.map(p=>`<option value="${esc(p.id)}" ${p.id===(x?.p||'me')?'selected':''}>${esc(pn(e,p.id))}</option>`).join('')}</select></label><label>買了什麼<input id="fn" maxlength="30" placeholder="肉片" value="${esc(x?.n||'')}"></label><label>金額（元）<input id="fa" inputmode="decimal" value="${esc(x?.a||'')}"></label><label>誰要分</label><div class="wh" id="fw">${e.ps.map(p=>`<button type="button" data-p="${esc(p.id)}" aria-pressed="${w.has(p.id)}">${esc(pn(e,p.id))}</button>`).join('')}</div>`,
-  x?[['刪除',async()=>{const{id,...o}=x;await putV(e.id,{it:{[id]:null}});toast('已刪除 '+x.n,[['復原',()=>putV(e.id,{it:{[id]:o}}).catch(z=>toast(failMsg(z)))]])},'del']]:[],async()=>{
-   const n=$('fn').value.trim(),a=num($('fa').value),b=badA(a);if(!n)return'先填買了什麼。';if(b)return b;if(!w.size)return'至少要有一個人分。';
-   await putV(e.id,{it:{[x?.id||uid()]:{p:$('fp').value,n,a,w:all.every(p=>w.has(p))?null:all.filter(p=>w.has(p)),at:x?.at||Date.now()}}});
-   toast(x?'已儲存':`記下 ${n} ${money(a)} 元`,x?[]:[['再記一筆',()=>editBuy({...evs[e.id],id:e.id})]])},x?'儲存':'記下');
- $('fw').onclick=q=>{const b=q.target.closest('button');if(!b)return;const p=b.dataset.p;w.has(p)?w.delete(p):w.add(p);b.setAttribute('aria-pressed',w.has(p))};
-}
-let spBusy=false;
-async function onSplit(ev){
- const b=ev.target.closest('button');if(!b||!can()||spBusy)return;const id=b.dataset.e||evI,e=id&&evs[id]?{...evs[id],id}:null,D=b.dataset;
- if(D.e){evI=D.e;drawSplit();scrollTo(0,0);return}
- if(D.n==='ev')return editEv();if(D.n==='ivy')return askJoin();if(D.n==='ivn'){ivOn=false;return drawSplit()}if(D.n==='wx'){wait=null;return drawSplit()}if(D.n==='wy')return joinAs(wait);if(D.n==='iv')return invite(e);if(!e)return;if(D.n==='it')return editBuy(e);if(D.i)return editBuy(e,{...e.it[D.i],id:D.i});
- spBusy=true;
- try{
-  if(D.ok){const x=calc(e).to[D.ok],k=uid();if(x){await putV(id,{pay:{[k]:{f:x.f,t:x.t,a:x.c/100,at:Date.now()}}});toast(`${pn(e,x.t)}已收到 ${m2(x.c)} 元`,[['復原',()=>putV(id,{pay:{[k]:null}}).catch(z=>toast(failMsg(z)))]])}}
-  else if(D.no)await putV(id,{pay:{[D.no]:null}});
-  else if(D.n==='rec'||D.n==='up'){
-   const a=calc(e).owe.me/100;
-   if(D.n==='up'){await putE(e.rec.m,{[e.rec.id]:{a}});await putV(id,{rec:{a}});toast('個人帳已改成 '+money(a)+' 元')}
-   else{const o=await record([{n:e.n,a,d:e.d,c:guessCat(e.n,'out'),k:'out'}]);if(o)await putV(id,{rec:{m:o[0].d.slice(0,7),id:o[0].id,a}})}
-  }
-  drawSplit();
- }catch(z){toast(failMsg(z))}finally{spBusy=false}
-}
 const on=(id,ev,f)=>$(id).addEventListener(ev,f),pickB=(e,s)=>e.target.closest(s);
 on('tabMain','click',()=>show('main'));on('tabMe','click',()=>show('me'));on('tabCo','click',()=>show('co'));on('tabSet','click',()=>show('set'));on('quickEdit','click',()=>{const k=shown();show('set');catK=quickK=k;goSet('q')});
 on('kind','click',()=>{kind=$('kind').dataset.k==='out'?'in':'out';kindT=true;chosen=null;drawForm()});
@@ -925,10 +828,10 @@ on('bars','click',e=>{const b=pickB(e,'button');if(b)goP('d',b.dataset.c)});
 on('lAll','click',()=>{filt=null;drawOver()});
 const openRow=e=>{const b=pickB(e,'.row');if(b){const x=all().find(q=>q.id===b.dataset.id);if(x)editEntry(x)}};
 on('list','click',e=>{if(pickB(e,'#more')){lim+=150;drawOver()}else openRow(e)});
-on('spH','click',onSplit);on('spH','submit',onCode);on('bnB','click',()=>show('set'));
+on('spH','click',onSplit);on('bnB','click',()=>show('set'));
 on('bnL','click',async v=>{const b=v.target.closest('button');if(!b||!can())return;const{m,id}=b.dataset,e=trash[m]?.[id];if(!e)return;b.disabled=true;try{await revive(m,id,e);toast(`已救回 ${e.n||cat(e.c).n} ${money(e.a)} 元`)}catch(z){b.disabled=false;toast(failMsg(z))}});
 on('bnX','click',()=>{if(can())dialog('全部清空',`<p class="mu">這 ${binL().length} 筆會永遠刪除，沒辦法救回。</p>`,[],async()=>{await wipe();toast('已清空')},'清空')});
-on('spT','click',v=>{const b=v.target.closest('button');if(b){spP=b.dataset.p;drawSplit()}});on('spC','click',onSplit);on('spE','click',()=>{if(can()&&evs[evI])editEv({...evs[evI],id:evI})});on('spB','click',()=>{if(evI){evI=null;drawSplit();scrollTo(0,0)}else show('set')});
+on('spC','click',onSplit);on('spE','click',()=>{if(can()&&evs[evI])editEv({...evs[evI],id:evI})});on('spB','click',()=>{if(evI){evI=null;drawSplit();scrollTo(0,0)}else show('set')});
 on('accR','click',e=>{const b=pickB(e,'[data-s]');if(b){if(b.dataset.s==='split')return openSplit();if(b.dataset.s==='bin')return show('bin');accS=[];goAcc(b.dataset.s)}});on('accP','click',()=>goAcc('',-1));on('accB','click',e=>{const b=pickB(e,'button');if(!b)return;if(b.id==='pS')return savePro(!!b.dataset.first);if(b.dataset.n){accC=+b.dataset.n;$('avC').querySelectorAll('button').forEach(q=>q.setAttribute('aria-pressed',q===b))}else if(b.dataset.s)return goAcc(b.dataset.s);$('pA').innerHTML=ava('',{n:$('pN').value.trim(),c:accC})});
 on('accB','input',()=>{$('pA').innerHTML=ava('',{n:$('pN').value.trim(),c:accC})});on('accB','keydown',e=>{if(e.key==='Enter'&&e.target.id==='pN'&&!e.isComposing)$('pS').click()});on('accX','click',()=>$('acc').close());
 on('bAdd','click',()=>editBook());
@@ -999,7 +902,7 @@ async function connect(){
   ref=db.doc('data/users/'+id+'/settings');col=db.collection('data/users/'+id+'/ledger/months');evC=db.collection('data/users/'+id+'/split/events');
   ref.onSnapshot(s=>{set=s.data()||{};if(!setOK&&set.hist&&!hs?.a)hs=null;if(!s.metadata.fromCache)setOK=true;fresh();draw()},lost);
   col.onSnapshot(s=>{months=Object.fromEntries(s.docs.map(d=>[d.id,d.data()?.e||{}]));trash=Object.fromEntries(s.docs.map(d=>[d.id,d.data()?.x||{}]));if(!s.metadata.fromCache){monOK=true;sweep()}if(tab==='bin')drawBin();fresh();drawTap();drawOver()},lost);
-  evC.onSnapshot(s=>{evs={...Object.fromEntries(s.docs.map(d=>[d.id,d.data()])),...J};if(!s.metadata.fromCache)evOK=true;if(tab==='spl')drawSplit()},lost);
+  evC.onSnapshot(s=>{evP=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));evM();if(!s.metadata.fromCache)evOK=true;if(tab==='spl')drawSplit()},lost);
  }catch{lost()}
 }
 /* 共同帳本的畫面：成員、邀請、變更紀錄、管理使用者 */
@@ -1033,7 +936,7 @@ const logT=r=>{const n=e=>e?`「${esc(e.n||cat(e.c).n)}」`:'一筆帳',b=esc(r.
  const t={add:`${b} 記了${n(a)}`,edit:`${b} 改了${n(a)}`,del:`${b} 刪了${n(a)}`,back:a?`${b} 救回${n(a)}`:`${b} 救回了帳本`,join:`${b} 加入了`,leave:`${b} 離開了`,kick:`${b} 移除了 ${w}`,own:`${b} 把建立者轉給 ${w}`,name:`${b} 改了帳本名稱或圖示`,arch:`${b} 封存了帳本`,open:`${b} 取消封存`,gone:`${b} 刪除了帳本`}[r.kind]||'';
  return[t,ch.join('，')]};
 ACC.lg=()=>{const x=gBook();let d='';return xHead('變更紀錄',esc(x?.n||'')+'，最近 200 筆')+(!gL?'<section class="card"><p class="mu">讀取中…</p></section>':!gL.length?'<section class="card"><p class="mu">還沒有紀錄。</p></section>':(()=>{const g=new Map;for(const r of gL){const k=iso(new Date(r.at));(g.get(k)||g.set(k,[]).get(k)).push(r)}return[...g].map(([k,l])=>`<section class="card"><div class="sh"><h2>${k===back(0)?'今天，':''}${dl8(k)}</h2></div>${l.map(r=>{const[t,s]=logT(r),z=new Date(r.at);return`<div class="arow mr"><span class="g1">${t}${s?`<small>${s}</small>`:''}</span><span>${p2(z.getHours())}:${p2(z.getMinutes())}</span></div>`}).join('')}</section>`).join('')})())};
-ACC.iv=()=>{const l=cloud.inv();return`<div class="top ahero"><div class="tiles" aria-hidden="true">${TILE.map(([t,c])=>`<span class="seal" style="background:${COLORS[c]}">${t}</span>`).join('')}</div><h1>${l.length?'你收到邀請':'沒有新的邀請'}</h1><p>${l.length?'加入後，就能一起記同一本帳。':'有人邀請你時，會出現在這裡。'}</p></div>`+(gE?`<p class="gm bad" role="alert">${esc(gE)}</p>`:'')+l.map(i=>`<section class="card"><div class="who" style="gap:12px;margin-bottom:8px"><span class="seal" style="width:48px;height:48px;background:${COLORS[i.meta?.c??3]}">${esc(i.meta?.s||'共')}</span><span class="g1"><b>${esc(i.meta?.n||'共同帳本')}</b><small>${esc(i.from)} 邀請你</small></span></div><p class="mu">加入後，看得到這本帳全部的紀錄。你的個人帳不會被其他人看到。</p><button type="button" class="big go" style="margin-top:12px" data-g="yes" data-i="${esc(i.gid)}">加入</button><button type="button" class="big btn" style="margin-top:10px" data-g="nope" data-i="${esc(i.gid)}">不要加入</button></section>`).join('')};
+ACC.iv=()=>{const l=cloud.inv();return`<div class="top ahero"><div class="tiles" aria-hidden="true">${TILE.map(([t,c])=>`<span class="seal" style="background:${COLORS[c]}">${t}</span>`).join('')}</div><h1>${l.length?'你收到邀請':'沒有新的邀請'}</h1><p>${l.length?'加入後，就能一起記。':'有人邀請你時，會出現在這裡。'}</p></div>`+(gE?`<p class="gm bad" role="alert">${esc(gE)}</p>`:'')+l.map(i=>`<section class="card"><div class="who" style="gap:12px;margin-bottom:8px"><span class="seal" style="width:48px;height:48px;background:${COLORS[i.meta?.c??3]}">${esc(i.kind==='split'?'拆':i.meta?.s||'共')}</span><span class="g1"><b>${esc(i.meta?.n||(i.kind==='split'?'拆帳活動':'共同帳本'))}</b><small>${esc(i.from)} 邀請你${i.kind==='split'?'一起拆帳':'一起記帳'}</small></span></div><p class="mu">加入後，看得到這${i.kind==='split'?'場活動全部的採買':'本帳全部的紀錄'}。你的個人帳不會被其他人看到。</p><button type="button" class="big go" style="margin-top:12px" data-g="yes" data-i="${esc(i.gid)}">加入</button><button type="button" class="big btn" style="margin-top:10px" data-g="nope" data-i="${esc(i.gid)}">不要加入</button></section>`).join('')};
 ACC.ad=()=>xHead('管理使用者','你決定誰能登入。你看不到別人的帳。')+(!gU?'<section class="card"><p class="mu">讀取中…</p></section>':
  `${gU.asks.some(a=>!a.no)?`<section class="card"><div class="sh"><h2>等你同意</h2></div>${gU.asks.filter(a=>!a.no).map(a=>`<div class="ask2"><b>${esc(a.email)}</b><small class="mu">${a.by&&a.by!==a.email?esc(a.by)+' 想邀請他':'他自己申請的'}</small><span><button type="button" class="btn" data-g="uno" data-e="${esc(a.email)}">拒絕</button><button type="button" class="btn go" data-g="uon" data-e="${esc(a.email)}">同意</button></span></div>`).join('')}</section>`:''}
  ${pushH()}
@@ -1041,7 +944,7 @@ ACC.ad=()=>xHead('管理使用者','你決定誰能登入。你看不到別人�
  <section class="card" style="margin-bottom:28px"><div class="af" style="margin-top:0"><label for="gI" class="mu">直接開通一個 Gmail</label><input id="gI" type="email" inputmode="email" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="200" value="${esc(gT)}"></div><button type="button" class="big go" data-g="uadd" style="margin-top:12px">開通</button><p class="mu" style="margin-top:10px">同意一次就好，之後他用同一個 Google 帳號都能登入。</p></section>`);
 const MY=['bk','lg','iv','ad'],gTop=()=>$('acc').open&&MY.includes(accS[accS.length-1])?accS[accS.length-1]:null;
 const gDraw=()=>{const t=gTop();if(!t)return;const a=document.activeElement?.id==='gI',y=$('acc').scrollTop;if($('gI'))gT=$('gI').value;$('accB').innerHTML=ACC[t]();$('acc').scrollTop=y;if(a&&$('gI')){$('gI').focus();const v=$('gI').value;$('gI').value='';$('gI').value=v}};
-const gSay=(m,bad)=>{gM=bad?'':m;gE=bad?m:'';gDraw();$('acc').scrollTop=0},gGo=k=>{gM=gE=gAsk=gT='';if(!$('acc').open)accS=[];goAcc(k)};
+const gSay=(m,bad)=>{gM=bad?'':m;gE=bad?m:'';gDraw();$('acc').scrollTop=0},gGo=k=>{gM=gE=gAsk=gT=spA='';if(!$('acc').open)accS=[];goAcc(k)};
 const gErr=e=>e?.code==='denied'?'只有建立者可以這樣做，或這本帳已經不在了。':e?.code==='closed'?'這本帳已經封存或刪除，不能再改。':e?.code==='quota_exceeded'?'數量到上限了。':'沒有完成，請確認網路後再試一次。';
 const openBk=x=>{gB=x.id;gGo('bk')};
 let gP='';const loadU=async()=>{gU=await cloud.users();gDraw();if(!gP)cloud.push.state().then(s=>{gP=s;gDraw()}).catch(()=>{gP='err';gDraw()})};
@@ -1064,6 +967,7 @@ function nameBook(x,own){let co=x.c;
 const sure=(t,p,okT,f,done)=>dialog(t,`<p>${p}</p>`,[],async()=>{try{await f()}catch(e){return gErr(e)}setTimeout(done,0)},okT,'先不要');
 let gBusy=false;
 async function onG(b){
+ if(b.dataset.g.startsWith('s-'))return onS(b);
  const g=b.dataset.g,D=b.dataset,x=gBook(),i=x?.g?cloud.info(x.id):null;if(!can()||gBusy)return;if(!cloud.ready()){try{await cloud.sync()}catch{return gSay('還沒連上共同帳本，請確認網路後再試一次。',true)}}
  const go=async f=>{gBusy=true;b.disabled=true;try{return await f()}catch(e){gSay(gErr(e),true)}finally{gBusy=false;b.disabled=false}};
  if(g==='inv'||g==='ask'){const mail=(g==='ask'?gAsk:$('gI').value).trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail))return gSay('先填對方完整的 Gmail，例如 abc@gmail.com。',true);
@@ -1087,7 +991,7 @@ async function onG(b){
  if(g==='log'){gL=null;goAcc('lg');return go(async()=>{gL=await cloud.log(gB);gDraw()})}
  if(g==='csv')return go(async()=>{const l=cloud.list(gB);if(!l.length)return gSay('裡面還沒有帳。',true);await csvOf(l,x.n);gSay(`已下載 ${l.length} 筆。`)});
  if(g==='adopt')return go(async()=>{const id=await cloud.adopt(cloud.list(gB),{n:x.n,s:x.s,c:x.c});gB=id;gSay('已存成你自己的新帳本。')});
- if(g==='yes'||g==='nope')return go(async()=>{await cloud.answer(D.i,g==='yes');const z=cloud.info(D.i);if(g==='yes'){gB=D.i;accS=[];gGo('bk');gSay(z?.ok?'加入了，現在記共同的帳會記到這一本。':'已加入，正在等鑰匙。')}else if(cloud.inv().length)gDraw();else $('acc').close()});
+ if(g==='yes'||g==='nope')return go(async()=>{const sp=cloud.inv().find(q=>q.gid===D.i)?.kind==='split';await cloud.answer(D.i,g==='yes');if(sp&&g==='yes'){$('acc').close();evM();return openSplit(D.i)}const z=cloud.info(D.i);if(g==='yes'){gB=D.i;accS=[];gGo('bk');gSay(z?.ok?'加入了，現在記共同的帳會記到這一本。':'已加入，正在等鑰匙。')}else if(cloud.inv().length)gDraw();else $('acc').close()});
  if(g==='pon')return go(async()=>{try{gP=await cloud.push.on()}catch(e){console.error(e);return gSay('沒有開成功，請再試一次。如果一直不行，換個瀏覽器試試。',true)}gSay(gP==='on'?'已開啟，等一下會收到一則測試通知。':'還沒有允許通知。',gP!=='on')});
  if(g==='poff')return go(async()=>{gP=await cloud.push.off();gSay('這台裝置不會再收到通知。')});
  if(g==='ptest')return go(async()=>{await cloud.push.test();gSay('已送出，等幾秒就會跳出來。')});
@@ -1097,16 +1001,7 @@ async function onG(b){
 }
 $('acc').addEventListener('click',e=>{const b=e.target.closest?.('[data-g]');if(b){e.stopPropagation();onG(b)}else if(gTop()&&!e.target.closest('.abar')&&!e.target.closest('[data-s]'))e.stopPropagation()},true);
 $('acc').addEventListener('input',e=>{if(e.target.id==='gI')e.stopPropagation()},true);
-$('acc').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='gI'&&!e.isComposing){e.preventDefault();$('accB').querySelector('[data-g=inv],[data-g=uadd]')?.click()}},true);
-/* 拆帳首頁：先看總共要收、要給多少，沒結清的排前面 */
-function drawEvs(l){
- let inn=0,out=0;const A=[],B=[];for(const e of l){const c=calc(e),v=Number(c.bal.me);if(v>0)inn+=v;else out-=v;(c.sum&&!c.to.length?B:A).push(e)}
- $('spH').innerHTML=`<h1>拆帳</h1>${l.length?`<div class="nt"><span><small>要收回</small><b>${m2(inn)}</b></span><span><small>要給別人</small><b>${m2(out)}</b></span></div>`:'<p class="mu" style="margin:4px 0 16px">各自先買，再算誰要給誰多少。</p>'}<div class="bt2"><button type="button" class="go" data-n="ev">新增活動</button><button type="button" class="w" data-soon>輸入代碼<small>即將開放</small></button></div>`;
- const g=(t,x)=>x.length?`<h2 class="sh3">${t}</h2>${x.map(evCard).join('')}`:'';
- $('spC').innerHTML=g('還沒結清',A)+g('已結清',B)||`<section class="card"><p class="mu">${evOK?'還沒有活動。烤肉、聚餐、旅行都可以新增一場。':'讀取中…'}</p></section>`;
-}
-on('tabSpl','click',()=>tab==='spl'?openSplit():show('spl'));
-on('spH','click',e=>{if(!pickB(e,'[data-soon]'))return;dialog('輸入代碼','<p>朋友建立活動後給你 4 個字的代碼，輸入就能加入同一場，一起記誰買了什麼。</p><p class="mu" style="margin-top:8px">這個功能還在做，做好後就能用。現在可以先由一個人建立活動，把大家的名字加進去。</p>',[],async()=>{},'知道了');$('dA').querySelector('[data-x]').hidden=true});
+$('acc').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='gI'&&!e.isComposing){e.preventDefault();$('accB').querySelector('[data-g=inv],[data-g=uadd],[data-g=s-inv]')?.click()}},true);
 /* 設定、共同：收到的邀請與可以帶走的帳 */
 let ivT=false,goT=cloud.go;const popped=new Set;let popB=false;
 /* 有新的申請：網站開著時直接跳出來問 */
@@ -1127,7 +1022,7 @@ function drawShare(){
  if(setOK&&goT){const k=goT;goT='';if(k==='users'&&cloud.admin()){ivT=true;setTimeout(()=>gGo('ad'),0)}}
  if(setOK)setTimeout(popAsk,300);
  if(setOK&&!ivT&&cloud.inv().length&&!$('acc').open&&!$('dlg').open){ivT=true;setTimeout(()=>gGo('iv'),0)}
- const n=cloud.inv().length,c=cloud.copies();
+ const n=cloud.inv().filter(i=>i.kind!=='split').length,c=cloud.copies();
  $('gN').innerHTML=(n?`<button type="button" class="ivb" data-h="iv">收到 ${n} 個邀請<span>查看</span></button>`:'');
  $('gC').innerHTML=c.length?`<div class="sh" style="margin-top:14px"><h2>可以帶走的帳</h2></div>${c.map(q=>`<div class="ask2"><b>${esc(q.meta.n)}</b><small class="mu">你已經不是成員，還剩 ${leftD(q.until)} 天可以帶走</small><span><button type="button" class="btn" data-h="cs" data-i="${esc(q.gid)}">下載</button><button type="button" class="btn go" data-h="cp" data-i="${esc(q.gid)}">存成我的帳本</button></span></div>`).join('')}`:'';
  const d=$('tabSet'),k=n+(cloud.admin()?cloud.asks():0);d.classList.toggle('dot',k>0);d.setAttribute('aria-label',k?`設定，有 ${k} 件事等你處理`:'設定');
@@ -1139,6 +1034,143 @@ cloud.on(()=>{if(!setOK)return;drawShare();gDraw()});
 function seeEntry(e){
  dialog(e.n||cat(e.c).n,`<div class="arow"><span>金額</span><span>${money(e.a)} 元</span></div><div class="arow"><span>日期</span><span>${dl8(e.d)}${e.t?' '+esc(e.t):''}</span></div><div class="arow"><span>分類</span><span>${esc(cat(e.c).n)}</span></div><div class="arow"><span>帳本</span><span>${esc(book(e.b).n)}</span></div><div class="arow"><span>記的人</span><span>${esc(whoN(e))}</span></div>${(e.it||[]).map(q=>`<div class="arow"><span>${esc(q.n)}${q.m?`<br><span class="mu">${esc(q.m)}</span>`:''}</span><span>${money(q.a)}</span></div>`).join('')}<p class="mu" style="margin-top:10px">${e.lk?'這本帳已封存，不能修改。':'只有記這筆的人和建立者可以修改。'}</p>`,[],async()=>{},'知道了');$('dA').querySelector('[data-x]').hidden=true;
 }
+/* 拆帳：自己用的活動存在個人帳；邀請朋友後變成一起記的活動，資料由 cloud.split 處理 */
+let evP={},gS=null,spA='',spN=0;const spSeen=new Set,CODE=/^[2-9A-HJ-NP-Z]{4}$/;let spW=[];
+/* 兩種活動合成一份清單。正在轉成一起記、還沒完成的，先只顯示原本那一份 */
+function evM(){const g=cloud.split.list(),half=new Set(Object.values(evP).filter(e=>e&&!e.x&&e.to).map(e=>e.to));for(const k of half)delete g[k];evs={...evP,...g};const t=evI&&evP[evI];if(t?.x&&t.to&&evs[t.to])evI=t.to}
+const putV=(id,d)=>evs[id]?.g?queue(()=>cloud.split.write(id,d)).then(()=>{evM();if(tab==='spl')drawSplit()}):queue(()=>put(evC.doc(id),d));
+const evL=()=>Object.entries(evs).filter(x=>x[1]&&!x[1].x).map(([id,e])=>({...e,id})).sort((a,b)=>a.d===b.d?b.at-a.at:a.d<b.d?1:-1),evG=id=>evs[id]&&{...evs[id],id};
+const evCard=e=>{if(e.g&&(!e.ok||!e.seat))return`<button class="card ev" data-e="${esc(e.id)}"><b>${esc(e.n)}</b><span class="r">${e.ok?'選你是哪一位':'等鑰匙'}</span><small>${e.ok?span(e.d,e.d)+'，剛加入':'已經加入了'}</small></button>`;
+ const c=calc(e),t=mineT(c.bal.me);return`<button class="card ev" data-e="${esc(e.id)}"><b>${esc(e.n)}</b><span class="r">${!c.sum?'還沒有採買':!c.to.length?'已結清':t?t[0]+' '+t[1]:'等別人結清'}</span><small>${span(e.d,e.d)}，${e.ps.length} 人${e.g?'，一起記':''}${e.asks?.length?`<br><b class="wt">${e.asks.length} 人等你同意加入</b>`:''}</small><small class="r" style="font-weight:400">共 ${m2(c.sum)}</small></button>`};
+/* 首頁：先看總共要收、要給多少，沒結清的排前面 */
+function drawEvs(l){
+ let inn=0,out=0;const A=[],B=[];for(const e of l){if(e.g&&!e.seat){A.unshift(e);continue}const c=calc(e),v=Number(c.bal.me)||0;if(v>0)inn+=v;else out-=v;(c.sum&&!c.to.length?B:A).push(e)}
+ $('spH').innerHTML=`<h1>拆帳</h1>${l.length?`<div class="nt"><span><small>要收回</small><b>${m2(inn)}</b></span><span><small>要給別人</small><b>${m2(out)}</b></span></div>`:'<p class="mu" style="margin:4px 0 16px">各自先買，再算誰要給誰多少。</p>'}<div class="bt2"><button type="button" class="go" data-n="ev">新增活動</button><button type="button" class="w" data-n="cd">輸入代碼</button></div>`;
+ const g=(t,x)=>x.length?`<h2 class="sh3">${t}</h2>${x.map(evCard).join('')}`:'',iv=cloud.inv().filter(i=>i.kind==='split').length,w=cloud.split.wait(),X=Object.entries(evs).filter(([,e])=>e?.g&&e.x&&e.own&&Date.now()-e.gone<7*864e5);
+ $('spC').innerHTML=(iv?`<div class="sec"><button type="button" class="ivb" data-n="iv">收到 ${iv} 個邀請<span>查看</span></button></div>`:'')+
+ (w.length?`<section class="card"><div class="sh"><h2>申請加入</h2></div>${w.map(q=>`<div class="ivr"><span>代碼 ${esc(q.code)}<small>${q.no?'對方沒有同意':'已送出，等對方同意'}</small></span><span>${q.no?'':`<button type="button" data-w="${esc(q.gid)}">取消</button>`}</span></div>`).join('')}</section>`:'')+
+ (g('還沒結清',A)+g('已結清',B)||`<section class="card"><p class="mu">${evOK?'還沒有活動。烤肉、聚餐、旅行都可以新增一場。':'讀取中…'}</p></section>`)+
+ (X.length?`<section class="card"><div class="sh"><h2>最近刪除</h2></div>${X.map(([id,e])=>`<div class="ivr"><span>${esc(e.n)}<small>還能救回 ${leftD(e.gone+7*864e5)} 天</small></span><span><button type="button" data-b="${esc(id)}">救回</button></span></div>`).join('')}</section>`:'');
+}
+function drawSplit(){
+ const e=evI&&evs[evI]&&!evs[evI].x?evG(evI):null;$('spE').hidden=!e||e.g&&!(e.own&&e.ok);$('spT').hidden=true;$('spB').parentNode.hidden=!e;
+ if(!e){evI=null;return drawEvs(evL())}
+ if(e.g&&!e.ok){$('spH').innerHTML='<h1>等鑰匙</h1><p style="margin-top:4px">你已經加入了。等朋友打開一次隨手記帳，這裡就會自動出現內容。</p>';$('spC').innerHTML='';return}
+ if(e.g&&!e.seat){const tk=new Set(e.mem.map(m=>m.seat)),l=e.ps.filter(p=>!tk.has(p.id));
+  $('spH').innerHTML=`<h1>${esc(e.n)}</h1><p style="margin-top:4px">你已經加入了，最後一步：選你是哪一位。</p>`;
+  $('spC').innerHTML=`<section class="card"><div class="sh"><h2>你是哪一位</h2></div><div class="wh">${l.map(p=>`<button type="button" data-t="${esc(p.id)}">${esc(p.n)}</button>`).join('')}</div><p class="mu" style="margin-top:12px">${l.length?'沒有你的名字？':'名單上的人都選完了。'}請建立活動的人按「修改」，把你加上去。</p></section>`;return}
+ const c=calc(e),t=mineT(c.bal.me),it=live(e.it),pay=live(e.pay),done=c.sum&&!c.to.length,A=e.asks?.length||0;
+ $('spH').innerHTML=`<h1>${esc(e.n)}</h1><span class="n1">${!c.sum?'還沒有採買':done?'已結清':t?t[0]:'你這邊沒有要收或要給的'}</span>${c.sum&&!done&&t?`<b class="n2">${t[1]}</b>`:''}<p class="mu" style="margin-top:4px">${span(e.d,e.d)}，${e.ps.length} 人，共花 ${m2(c.sum)}</p><button class="go" data-n="it">記一筆採買</button><button class="inv" data-n="pp">${A?`${A} 人等你同意加入`:!e.g||e.own?'邀請朋友':'看成員'}</button>`;
+ const ok='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.500 4.500L19 7.500"/></svg>';
+ const rc=e.rec&&months[e.rec.m]?.[e.rec.id]?e.rec:null,my=c.owe.me/100,by=x=>e.g&&x.by!==cloud.uid?e.mem.find(m=>m.u===x.by):null;
+ $('spC').innerHTML=(c.sum?`<section class="card"><div class="sh"><h2>誰給誰</h2></div>${c.to.map((x,i)=>`<div class="tr"><span>${esc(pn(e,x.f))} 給 ${esc(pn(e,x.t))}<b class="a">${m2(x.c)} 元</b></span>${e.g&&!e.own&&x.t!=='me'?`<span class="mu">等${esc(pn(e,x.t))}確認</span>`:`<button data-ok="${i}" aria-label="確認${esc(pn(e,x.t))}收到${esc(pn(e,x.f))}的 ${m2(x.c)} 元">確認收到</button>`}</div>`).join('')}${pay.map(y=>`<div class="tr ok"><span>${ok}${esc(pn(e,y.t))}已收到${esc(pn(e,y.f))}的 ${money(y.a)} 元${(m=>m&&m.seat!==y.t?`<small class="pb">${esc(pn(e,m.seat))}按的</small>`:'')(by(y))}</span>${e.g&&!y.ed?'':`<button data-no="${esc(y.id)}">取消</button>`}</div>`).join('')}${!c.to.length&&!pay.length?'<p class="mu">大家剛好扯平，不用給錢。</p>':''}</section>`:'')+
+ `<section class="card"><div class="sh"><h2>買了什麼</h2></div>${it.slice().reverse().map(x=>`<button class="row" data-i="${esc(x.id)}">${psl(e,x.p)}<span>${esc(x.n)}<small>${esc(pn(e,x.p))}買的，${x.w&&x.w.length<e.ps.length?esc(x.w.map(p=>pn(e,p)).join('、'))+' 分':'大家分'}${(m=>m&&m.seat&&m.seat!==x.p?'，'+esc(pn(e,m.seat))+'記的':'')(by(x))}</small></span><span class="amt">${money(x.a)}</span></button>`).join('')||'<p class="mu">按「記一筆採買」，填誰買了什麼、多少錢。</p>'}</section>`+
+ (c.sum?`<section class="card"><div class="sh"><h2>每個人</h2></div><table class="pt"><thead><tr><th>人</th><th>買了</th><th>該出</th><th>結果</th></tr></thead><tbody>${e.ps.map(p=>`<tr><td>${esc(pn(e,p.id))}</td><td>${m2(c.paidBy[p.id])}</td><td>${m2(c.owe[p.id])}</td><td>${c.net[p.id]>0?'收 '+m2(c.net[p.id]):c.net[p.id]<0?'給 '+m2(-c.net[p.id]):'剛好'}</td></tr>`).join('')}</tbody></table>${my?rc?rc.a===my?`<p class="mu" style="margin-top:10px">我的份 ${money(my)} 元已記進個人帳。</p>`:`<button class="btn" data-n="up" style="margin-top:10px">個人帳的金額改成 ${money(my)} 元</button>`:`<button class="btn" data-n="rec" style="margin-top:10px">把我的份 ${money(my)} 元記進個人帳</button>`:''}</section>`:'');
+}
+/* 活動：新增、修改 */
+function editEv(e){
+ const row=p=>`<div class="pp" data-id="${esc(p.id)}"><input maxlength="12" autocomplete="off" aria-label="名字" placeholder="名字" value="${esc(p.n)}"><button type="button" aria-label="移除">移除</button></div>`;
+ dialog(e?'修改活動':'新增活動',`<label>名稱<input id="fn" maxlength="20" placeholder="中秋烤肉" value="${esc(e?.n||'')}"></label><label>日期<input type="date" id="fd" value="${esc(e?.d||back(0))}"></label><label>還有誰（你已經算在裡面）</label><div id="pps">${(e?e.ps.filter(p=>p.id!=='me'):[{id:uid(),n:''},{id:uid(),n:''},{id:uid(),n:''}]).map(row).join('')}</div><button type="button" class="lnk" id="ppA">再加一位</button>`,
+  e?[['刪除',async()=>{const id=e.id;await putV(id,{x:true});evI=null;drawSplit();toast('已刪除 '+e.n,[['復原',()=>putV(id,{x:false}).catch(z=>toast(failMsg(z)))]])},'del']]:[],async()=>{
+   const n=$('fn').value.trim(),d=$('fd').value,ps=[...$('pps').children].map(q=>({id:q.dataset.id,n:q.querySelector('input').value.trim()})).filter(p=>p.n);
+   if(!n)return'先填活動名稱。';if(!d)return'請選日期。';if(!ps.length)return'至少要再加一個人。';if(ps.length>49)return'一場最多 50 人。';if(new Set(ps.map(p=>p.n)).size<ps.length)return'有兩個人的名字一樣，請改一個。';
+   let P=[{id:'me',n:'我'},...ps];
+   if(e){const now=evs[e.id],gone=now.ps.filter(p=>p.id!=='me'&&!ps.some(q=>q.id===p.id)),u=gone.find(p=>live(now.it).some(x=>x.p===p.id||x.w?.includes(p.id))||live(now.pay).some(y=>y.f===p.id||y.t===p.id)),m=gone.find(p=>now.mem?.some(q=>q.seat===p.id));if(u)return`${u.n}有採買或收付紀錄，不能移除。`;if(m)return`${m.n}已經加入，要先到「邀請朋友」把他移除。`;
+    /* 順序不能變，零頭才會在每個人的手機上分給同一個人 */
+    const at=x=>{const i=now.ps.findIndex(p=>p.id===x.id);return i<0?99:i};P=P.map((p,i)=>[p,at(p),i]).sort((a,b)=>a[1]-b[1]||a[2]-b[2]).map(x=>x[0])}
+   const id=e?e.id:uid(),v={n,d,ps:P};
+   await putV(id,e?v:{...v,it:{},pay:{},rec:null,x:false,at:Date.now()});evI=id;drawSplit();scrollTo(0,0)});
+ $('ppA').onclick=()=>{$('pps').insertAdjacentHTML('beforeend',row({id:uid(),n:''}));$('pps').lastElementChild.querySelector('input').focus()};
+ $('pps').onclick=q=>{const b=q.target.closest('button');if(b)b.parentNode.remove()};
+}
+/* 一筆採買 */
+function editBuy(e,x){
+ if(e.g&&x&&!x.ed){dialog(x.n,`<div class="arow"><span>金額</span><span>${money(x.a)} 元</span></div><div class="arow"><span>誰買的</span><span>${esc(pn(e,x.p))}</span></div><div class="arow"><span>誰要分</span><span>${esc((x.w||e.ps.map(p=>p.id)).map(p=>pn(e,p)).join('、'))}</span></div><p class="mu" style="margin-top:10px">只有記這筆的人和建立活動的人可以修改。</p>`,[],async()=>{},'知道了');$('dA').querySelector('[data-x]').hidden=true;return}
+ const all=e.ps.map(p=>p.id),w=new Set(x?.w||all);
+ dialog(x?'修改採買':'記一筆採買',`<label>誰買的<select id="fp">${e.ps.map(p=>`<option value="${esc(p.id)}" ${p.id===(x?.p||'me')?'selected':''}>${esc(pn(e,p.id))}</option>`).join('')}</select></label><label>買了什麼<input id="fn" maxlength="30" placeholder="肉片" value="${esc(x?.n||'')}"></label><label>金額（元）<input id="fa" inputmode="decimal" value="${esc(x?.a||'')}"></label><label>誰要分</label><div class="wh" id="fw">${e.ps.map(p=>`<button type="button" data-p="${esc(p.id)}" aria-pressed="${w.has(p.id)}">${esc(pn(e,p.id))}</button>`).join('')}</div>`,
+  x?[['刪除',async()=>{const{id,...o}=x;await putV(e.id,{it:{[id]:null}});toast('已刪除 '+x.n,[['復原',()=>putV(e.id,{it:{[id]:o}}).catch(z=>toast(failMsg(z)))]])},'del']]:[],async()=>{
+   const n=$('fn').value.trim(),a=num($('fa').value),b=badA(a);if(!n)return'先填買了什麼。';if(b)return b;if(!w.size)return'至少要有一個人分。';
+   await putV(e.id,{it:{[x?.id||uid()]:{p:$('fp').value,n,a,w:all.every(p=>w.has(p))?null:all.filter(p=>w.has(p)),at:x?.at||Date.now()}}});
+   toast(x?'已儲存':`記下 ${n} ${money(a)} 元`,x?[]:[['再記一筆',()=>editBuy(evG(e.id))]])},x?'儲存':'記下');
+ $('fw').onclick=q=>{const b=q.target.closest('button');if(!b)return;const p=b.dataset.p;w.has(p)?w.delete(p):w.add(p);b.setAttribute('aria-pressed',w.has(p))};
+}
+/* 輸入朋友給的代碼 */
+function askCode(){
+ dialog('輸入代碼','<label>朋友給你的 4 個字<input id="fn" class="cdi" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="K7M4"></label><p class="mu" style="margin-top:10px">送出後，等建立活動的人同意，活動就會出現在這一頁。</p>',[],async()=>{
+  const v=$('fn').value.toUpperCase().replace(/\s/g,'');if(!CODE.test(v))return'代碼是 4 個英文或數字，沒有 0、O、1、I。';
+  let r;try{r=await cloud.split.join(v)}catch(z){return gErr(z)}if(r==='sent'){drawSplit();return toast('已送出，等對方同意')}
+  if(r==='inv'){setTimeout(()=>gGo('iv'),0);return}
+  return{none:'找不到這個代碼。可能打錯了，或已經過期、關掉了，請朋友再給你一次。',in:'你已經在這場活動裡了。',no:'對方沒有同意你加入，請直接問他。',many:'試太多次了，請一小時後再試。',full:'這場活動等同意的人太多了，請晚點再試。'}[r]||'沒有送出，請再試一次。'},'送出');
+}
+let spBusy=false;
+async function onSplit(ev){
+ const b=ev.target.closest('button');if(!b||!can()||spBusy)return;const id=b.dataset.e||evI,e=id&&evs[id]?evG(id):null,D=b.dataset;
+ if(D.e){evI=D.e;drawSplit();scrollTo(0,0);return}
+ if(D.n==='ev')return editEv();if(D.n==='cd')return askCode();if(D.n==='iv')return gGo('iv');
+ if(D.w||D.b||D.t){spBusy=true;b.disabled=true;try{if(D.w)await cloud.split.unask(D.w);else if(D.b)await putV(D.b,{x:false});else if(!await cloud.split.seat(id,D.t))toast('這個名字剛剛有人選了，請再選一次');evM();drawSplit()}catch(z){toast(gErr(z))}finally{spBusy=false;b.disabled=false}return}
+ if(!e)return;if(D.n==='pp'){gS=id;return gGo('sp')}if(D.n==='it')return editBuy(e);if(D.i)return editBuy(e,{...e.it[D.i],id:D.i});
+ spBusy=true;
+ try{
+  if(D.ok){const x=calc(e).to[D.ok];if(x){const k=e.g?cloud.split.payId(id,x.f,x.t):uid();await putV(id,{pay:{[k]:{f:x.f,t:x.t,a:x.c/100,at:Date.now()}}});toast(`${pn(e,x.t)}已收到 ${m2(x.c)} 元`,[['復原',()=>putV(id,{pay:{[k]:null}}).catch(z=>toast(failMsg(z)))]])}}
+  else if(D.no)await putV(id,{pay:{[D.no]:null}});
+  else if(D.n==='rec'||D.n==='up'){
+   const a=calc(e).owe.me/100;
+   if(D.n==='up'){await putE(e.rec.m,{[e.rec.id]:{a}});await putV(id,{rec:{a}});toast('個人帳已改成 '+money(a)+' 元')}
+   else{const o=await record([{n:e.n,a,d:e.d,c:guessCat(e.n,'out'),k:'out'}]);if(o)await putV(id,{rec:{m:o[0].d.slice(0,7),id:o[0].id,a}})}
+  }
+  drawSplit();
+ }catch(z){toast(failMsg(z))}finally{spBusy=false}
+}
+/* 邀請朋友、名單 */
+ACC.sp=()=>{
+ const e=evG(gS);if(!e||e.x)return xHead('拆帳活動','這場活動已經不在了。');
+ const own=!e.g||e.own,M=e.mem||[],at=id=>M.find(m=>m.seat===id),un=M.filter(m=>!m.seat),kick=m=>own&&!m.me?xBtn('s-kick" data-u="'+esc(m.u),'移除','del'):'';
+ return xHead(esc(e.n),own?'邀請朋友後，大家在自己的手機看同一場、一起記。':'一起記的活動')+
+ (e.asks?.length?`<section class="card"><div class="sh"><h2>等你同意加入</h2></div>${e.asks.map(a=>`<div class="ask2"><b>${esc(a.email)}</b><small class="mu">用代碼申請的，確認是你認識的人再同意</small><span><button type="button" class="btn" data-g="s-no" data-u="${esc(a.u)}">拒絕</button><button type="button" class="btn go" data-g="s-yes" data-u="${esc(a.u)}">同意</button></span></div>`).join('')}</section>`:'')+
+ (own?`<section class="card"><div class="sh"><h2>用代碼加入</h2></div>${e.code?`<div class="cdb"><b>${esc(e.code.c)}</b><button type="button" class="btn" data-g="s-copy">複製給朋友</button></div><p class="mu" style="margin-top:10px">${md(e.code.until)} 前有效。朋友輸入後，還要你同意才會加入。</p><div class="srt" style="margin-top:4px"><button type="button" class="lnk" data-g="s-code">換一組代碼</button><button type="button" class="lnk del" data-g="s-off">關掉代碼</button></div>`:'<p class="mu">朋友輸入 4 個字的代碼，你按同意後就能加入。</p><button type="button" class="big go" data-g="s-code" style="margin-top:12px">產生代碼</button>'}</section>
+ <section class="card"><div class="sh"><h2>用 Gmail 邀請</h2></div>${spA?`<p><b>${esc(spA)}</b> 還不能登入這個網站。要請管理者開通嗎？同意後，他登入就會看到你的邀請。</p><button type="button" class="big go" data-g="s-ask" style="margin-top:12px">申請開通</button><button type="button" class="big btn" data-g="s-noask" style="margin-top:10px">先不要</button>`:`<div class="af" style="margin-top:0"><label for="gI" class="mu">對方的 Gmail</label><input id="gI" type="email" inputmode="email" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="200" value="${esc(gT)}"></div><button type="button" class="big go" data-g="s-inv" style="margin-top:12px">送出邀請</button><p class="mu" style="margin-top:10px">不會自動寄信。請把網址傳給對方，他登入就會看到邀請。</p>`}</section>`:'')+
+ `<section class="card"${own?' style="margin-bottom:28px"':''}><div class="sh"><h2>名單</h2><span class="mu">${e.ps.length} 人</span></div>${e.ps.map(p=>{const m=p.id==='me'?{me:true,own}:at(p.id);return`<div class="arow mr"><span class="g1"><b>${p.id==='me'?'你':esc(p.n)}</b><small>${p.id==='me'?own?'建立活動的人':'已加入':m?'已加入'+(m.own?'，建立活動的人':m.email?'，'+esc(m.email):''):'還沒加入，可以由別人幫他記'}</small></span>${m&&p.id!=='me'?kick(m):''}${p.id==='me'&&e.g?xBtn('s-seat','換一位'):''}</div>`}).join('')}${un.map(m=>`<div class="arow mr"><span class="g1"><b>${esc(m.email||m.n)}</b><small>${m.key?'已加入，還沒選自己是哪一位':'已加入，等鑰匙'}</small></span>${kick(m)}</div>`).join('')}${(e.inv||[]).map(v=>`<div class="arow mr"><span class="g1"><b>${esc(v.email)}</b><small>${stT[v.st]||''}</small></span>${xBtn('s-uninv" data-e="'+esc(v.email),v.st==='no'?'清掉':'取消')}</div>`).join('')}${own?'<p class="mu" style="margin-top:8px">要加人或改名字，回到活動按右上角的「修改」。</p>':''}</section>`+
+ (own?'':`<section class="card" style="margin-bottom:28px">${xRow('離開活動',xBtn('s-leave','離開','del'),'你記的採買會留給其他人')}</section>`);
+};
+MY.push('sp');
+async function onS(b){
+ const g=b.dataset.g,D=b.dataset,e=evG(gS);if(!e||!can()||gBusy)return;
+ if(e.g&&!cloud.ready()){try{await cloud.sync()}catch{return gSay('還沒連上，請確認網路後再試一次。',true)}}
+ const go=async f=>{gBusy=true;b.disabled=true;try{return await f()}catch(z){console.error(z);gSay(gErr(z),true)}finally{gBusy=false;b.disabled=false;evM();if(tab==='spl')drawSplit()}};
+ /* 第一次邀請時，才把自己用的活動改成一起記 */
+ const shared=async()=>{if(evs[gS]?.g)return gS;const o=gS,n=await queue(()=>cloud.split.share(o));evM();if(evI===o||!evI)evI=n;return gS=n};
+ if(g==='s-code')return go(async()=>{const had=!!e.code;await cloud.split.code(await shared(),true);evM();gSay(had?'換好了，舊的代碼不能再用。':'代碼好了，傳給朋友吧。')});
+ if(g==='s-off')return go(async()=>{await cloud.split.code(gS,false);evM();gSay('已關掉，之後沒有人能用代碼申請。')});
+ if(g==='s-copy'){const t=`來「${e.n}」一起記帳\n1. 打開 ${location.origin}${location.pathname} 用 Google 登入\n2. 按下面的「拆帳」，再按「輸入代碼」\n3. 填 ${e.code.c}`;try{await navigator.clipboard.writeText(t);b.textContent='已複製'}catch{b.textContent='請手動抄下'}return}
+ if(g==='s-inv'||g==='s-ask'){const mail=(g==='s-ask'?spA:$('gI').value).trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail))return gSay('先填對方完整的 Gmail，例如 abc@gmail.com。',true);
+  return go(async()=>{gT=mail;const s=await cloud.invite(await shared(),mail,g==='s-ask');evM();if($('gI')&&['ok','asked'].includes(s))$('gI').value='';spA='';
+   if(s==='closed'){gM=gE='';spA=mail;gDraw();return}if(['ok','asked'].includes(s))gT='';
+   gSay({ok:`已邀請 ${mail}。請把網址傳給他。`,asked:'已送出申請。管理者同意後，他就能登入並看到邀請。',self:'這是你自己的 Gmail。',member:'他已經加入了。',full:'人數到上限了，一場最多 20 人一起記。',bad:'這個 Gmail 看起來不對，請再檢查一次。',no:'管理者沒有同意這個人使用。要重新申請，請直接問管理者。'}[s]||'沒有完成，請再試一次。',!['ok','asked'].includes(s))})}
+ if(g==='s-noask'){gT=spA;spA='';return gDraw()}
+ if(g==='s-uninv')return go(async()=>{await cloud.uninvite(gS,D.e);evM();gSay('已取消。')});
+ if(g==='s-yes'||g==='s-no')return go(async()=>{const a=e.asks.find(q=>q.u===D.u);await cloud.split.let(gS,D.u,g==='s-yes');evM();gSay(g==='s-yes'?`${a.email} 加入了。`:`已拒絕 ${a.email}。`)});
+ if(g==='s-seat'){const tk=new Set(e.mem.map(m=>m.seat)),l=e.ps.filter(p=>p.id!=='me'&&!tk.has(p.id));if(!l.length)return gSay('其他名字都有人選了，沒有可以換的。',true);
+  dialog('換一位',`<p class="mu">選錯人時用。原本那個名字的採買不會跟著你走。</p><label>你是哪一位<select id="fp">${l.map(p=>`<option value="${esc(p.id)}">${esc(p.n)}</option>`).join('')}</select></label>`,[],async()=>{let r;try{r=await cloud.split.seat(gS,$('fp').value)}catch(z){return gErr(z)}if(!r)return'這個名字剛剛有人選了。';evM();setTimeout(()=>{gSay('換好了。');drawSplit()},0)},'換成這位');return}
+ if(g==='s-kick'){const m=e.mem.find(q=>q.u===D.u),n=m.seat?pn(e,m.seat):m.email||m.n;return sure('移除成員',`移除後，${esc(n)}馬上看不到這場活動。名單上的名字和他記的採買都會留著。`,'移除',()=>cloud.leave(gS,D.u),()=>{evM();drawSplit();gSay(`已移除${n}。`)})}
+ if(g==='s-leave')return sure('離開活動','離開後就看不到這場活動。你記的採買會留給其他人，已經記進個人帳的也會留著。','離開',()=>cloud.leave(gS,cloud.uid),()=>{$('acc').close();evI=null;evM();show('spl');toast('已離開')});
+}
+/* 有人用代碼申請：網站開著時直接跳出來問 */
+async function popJoin(){
+ if(popB||$('acc').open||$('dlg').open||document.hidden)return;
+ for(const[id,e]of Object.entries(evs)){if(!e?.g||!e.own||e.x)continue;const a=e.asks.find(q=>!spSeen.has(id+q.u));if(!a)continue;spSeen.add(id+a.u);
+  const to=(y,t)=>async()=>{try{await cloud.split.let(id,a.u,y)}catch(z){return gErr(z)}evM();if(tab==='spl')drawSplit();setTimeout(()=>{toast(t);popJoin()},0)};
+  return dialog('有人想加入拆帳',`<p style="font-size:17px;overflow-wrap:anywhere"><b>${esc(a.email)}</b></p><p class="mu" style="margin-top:6px">想加入「${esc(e.n)}」。同意後，他看得到這場活動全部的採買，看不到你的其他帳。</p>`,[['拒絕',to(false,'已拒絕'),'del']],to(true,a.email+' 加入了'),'同意','晚點再說')}
+}
+setInterval(popJoin,5000);
+function spNews(){
+ evM();const w=cloud.split.wait().filter(q=>!q.no).map(q=>q.gid);
+ for(const id of spW)if(!w.includes(id)&&evs[id]&&!evs[id].x){toast('已加入 '+evs[id].n,[['打開',()=>{$('acc').close();openSplit(id)}]])}
+ spW=w;if(tab==='spl'&&!spBusy)drawSplit();
+ const k=cloud.inv().filter(i=>i.kind==='split').length+Object.values(evs).reduce((n,e)=>n+(e?.g&&!e.x?(e.own?e.asks.length:0)+(e.ok&&!e.seat?1:0):0),0),d=$('tabSpl');d.classList.toggle('dot',k>0);d.setAttribute('aria-label',k?`拆帳，有 ${k} 件事等你處理`:'拆帳');
+ setTimeout(popJoin,300);
+}
+cloud.on(()=>{if(setOK)spNews()});
+on('tabSpl','click',()=>{tab==='spl'?openSplit():show('spl');cloud.sync().catch(()=>{})});
 function start(d){if(d?.t){$('txt').value=d.t;kind=d.k||'out';kindT=!!d.q;share=!!d.s;chosen=d.c||null}draw();connect();wake()}
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>({t:$('txt').value,k:kind,c:chosen,q:kindT,s:share}));
