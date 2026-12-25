@@ -1018,8 +1018,9 @@ ACC.bk=()=>{
  `<section class="card"><div class="sh"><h2>成員</h2><span class="mu">${i.mem.length} 人</span></div>${i.mem.map(m=>`<div class="arow mr">${mSeal(m)}<span class="g1"><b>${esc(m.n)}${m.me?'（我）':''}</b><small>${m.own?'建立者':(m.key?md(Date.parse(m.at))+' 加入':'已加入，等鑰匙')}${i.own&&!m.me&&m.email?`，${esc(m.email)}`:''}</small></span>${i.own&&!m.me?xBtn('kick" data-u="'+esc(m.u),'移除','del'):''}</div>`).join('')}${i.inv.map(v=>`<div class="arow mr"><span class="seal" style="background:var(--bg);border-radius:50%">…</span><span class="g1"><b>${esc(v.email)}</b><small>${stT[v.st]||''}</small></span>${xBtn('uninv" data-e="'+esc(v.email),v.st==='no'?'清掉':'取消')}</div>`).join('')}</section>`+
  (i.own&&!i.arch?`<section class="card"><div class="sh"><h2>邀請成員</h2></div>${gAsk?`<p><b>${esc(gAsk)}</b> 還不能登入這個網站。要請管理者開通嗎？同意後，他登入就會看到你的邀請。</p><button type="button" class="big go" data-g="ask" style="margin-top:12px">申請開通</button><button type="button" class="big btn" data-g="noask" style="margin-top:10px">先不要</button>`:`<div class="af" style="margin-top:0"><label for="gI" class="mu">對方的 Gmail</label><input id="gI" type="email" inputmode="email" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="200" value="${esc(gT)}"></div><button type="button" class="big go" data-g="inv" style="margin-top:12px">送出邀請</button><p class="mu" style="margin-top:10px">不會自動寄信。請把網址傳給對方，他用這個 Gmail 登入就會看到邀請。${x.g?'':'加入的人看得到這本帳裡全部的紀錄。'}</p>`}</section>`:'')+
  `<section class="card">${xRow(i.own?'名稱、圖示和我出的比例':'我出的比例',xBtn('name','修改'))}${x.g&&i.ok?xRow('變更紀錄',xBtn('log','查看'),'誰記了、改了、刪了什麼')+xRow('下載這本帳',xBtn('csv','下載'),'Excel 和 Numbers 都能開'):''}</section>`+
- (x.g?`<section class="card" style="margin-bottom:28px">${i.own?`${i.mem.length>1?xRow('轉交建立者',xBtn('own','選成員'),'離開帳本前要先轉交'):''}${xRow(i.arch?'取消封存':'封存',xBtn(i.arch?'open':'arch',i.arch?'取消封存':'封存'),i.arch?'大家又能繼續記':'留著看，但不能再記')}${xRow('刪除帳本',xBtn('gone','刪除','del'),'7 天內可以救回')}`:xRow('離開帳本',xBtn('leave','離開','del'),'你記過的帳會留給其他成員')}</section>`:''));
+ (x.g?`<section class="card" style="margin-bottom:28px">${i.own?`${i.mem.length>1?xRow('轉交建立者',xBtn('own','選成員'),'離開帳本前要先轉交'):''}${xRow(i.arch?'取消封存':'封存',xBtn(i.arch?'open':'arch',i.arch?'取消封存':'封存'),i.arch?'大家又能繼續記':'留著看，但不能再記')}${xRow('刪除帳本',xBtn('gone','刪除','del'),'7 天內可以救回')}`:xRow('離開帳本',xBtn('leave','離開','del'),'你記過的帳會留給其他成員')}</section>`:(n=>`<section class="card" style="margin-bottom:28px">${x.h?xRow('取消封存',xBtn('lopen','取消封存'),'又能繼續記'):n?xRow('封存帳本',xBtn('ldel','封存'),`裡面有 ${n} 筆帳，不能刪除。封存後不會再列出來，帳都還在`):xRow('刪除帳本',xBtn('ldel','刪除','del'),'裡面沒有帳，刪除後不能救回')}</section>`)(usedN(x))));
 };
+const usedN=x=>all().filter(e=>e.sh&&book(e.b).id===x.id).length;
 const logT=r=>{const n=e=>e?`「${esc(e.n||cat(e.c).n)}」`:'一筆帳',b=esc(r.by),w=esc(r.who),a=r.now,o=r.old,ch=[];
  if(r.kind==='edit'&&a&&o){if(o.a!==a.a)ch.push(`${money(o.a)} 元改成 ${money(a.a)} 元`);if(o.n!==a.n)ch.push(`原本叫「${esc(o.n)}」`);if(o.d!==a.d)ch.push(`日期 ${dl8(o.d)} 改成 ${dl8(a.d)}`);if(o.c!==a.c)ch.push(`分類改成${esc(cat(a.c).n)}`);if(!ch.length)ch.push('改了其他內容')}
  else if(a&&a.a&&r.kind!=='name')ch.push(money(a.a)+' 元');
@@ -1050,7 +1051,7 @@ const csvOf=async(l,n)=>{const q=v=>{v=String(v??'');if(/^[=+\-@\t]/.test(v)&&is
 function nameBook(x,own){let co=x.c;
  dialog(own?'修改帳本':'我出的比例',(own?`<label>名稱<input id="fn" maxlength="12" value="${esc(x.n)}"></label>`:'')+`<label>我記帳時，預設我出多少（%）<input id="fp" inputmode="numeric" value="${x.p}"></label>`+(own?`<label>圖示（一個字或一個表情符號）<input id="fs" maxlength="12" value="${esc(x.s)}"></label><label style="margin-bottom:2px">顏色</label><div class="sw">${COLORS.map((c,i)=>`<button type="button" data-n="${i}" style="background:${c}" aria-label="顏色 ${i+1}" aria-pressed="${i===co}"></button>`).join('')}</div>`:''),[],async()=>{
   const p=num($('fp').value.replace(/[%％]/,''));if(p===null||p<0||p>100)return'比例要在 0 到 100 之間。';
-  if(own){const n=$('fn').value.trim();if(!n)return'先填帳本名稱。';try{await cloud.rename(x.id,{n,s:one1($('fs').value.trim()||n),c:co})}catch(e){return gErr(e)}}
+  if(own){const n=$('fn').value.trim();if(!n)return'先填帳本名稱。';if(!x.g){await putS({books:books().map(b=>b.id===x.id?{...b,n,s:one1($('fs').value.trim()||n),c:co,p}:b)});return void setTimeout(()=>gSay('已儲存。'),0)}try{await cloud.rename(x.id,{n,s:one1($('fs').value.trim()||n),c:co})}catch(e){return gErr(e)}}
   if(p!==x.p)await putS({books:books().map(b=>b.id===x.id?{...b,p}:b)});setTimeout(()=>gSay('已儲存。'),0)});
  if(own)$('dB').querySelector('.sw').onclick=e=>{const b=e.target.closest('button');if(!b)return;co=+b.dataset.n;$('dB').querySelectorAll('.sw button').forEach(q=>q.setAttribute('aria-pressed',q===b))};
 }
@@ -1071,7 +1072,12 @@ async function onG(b){
  if(g==='gone')return sure('刪除帳本',`所有成員都不能再記。7 天內你可以救回，成員也可以各自存一份；之後會永遠刪除。`,'刪除',()=>cloud.state(gB,'gone'),()=>gSay('已刪除。'));
  if(g==='leave')return sure('離開帳本','離開後就看不到這本帳。你記過的帳會留給其他成員。7 天內可以在「設定、共同」帶走一份。','離開',()=>cloud.leave(gB,cloud.uid),()=>{$('acc').close();show('set');goSet('b');toast('已離開')});
  if(['arch','open','back'].includes(g))return go(async()=>{await cloud.state(gB,g);gSay({arch:'已封存。',open:'已取消封存。',back:'已救回。'}[g])});
- if(g==='name')return x.g?nameBook(x,i.own):($('acc').close(),editBook(x));
+  if(g==='name')return nameBook(x,x.g?i.own:true);
+ if(g==='lopen')return go(async()=>{await putS({books:books().map(b=>b.id===x.id?{...b,h:false}:b)});gSay('已取消封存。')});
+ if(g==='ldel'){const n=usedN(x);
+  if(openB().length<2)return gSay('至少要留一本共同帳本。不想用的話，回到清單把它的勾取消就好。',true);
+  if(!noB()&&curB().id===x.id)return gSay('這本正在使用中。先回到清單，在別本按「切換」，再回來'+(n?'封存':'刪除')+'。',true);
+  return sure(n?'封存帳本':'刪除帳本',n?`「${esc(x.n)}」裡的 ${n} 筆帳都會留著，之後可以取消封存。`:`「${esc(x.n)}」裡面沒有帳，刪除後不能救回。`,n?'封存':'刪除',()=>putS({books:n?books().map(b=>b.id===x.id?{...b,h:true}:b):books().filter(b=>b.id!==x.id)}),()=>{if(bkW===x.id)bkW=null;$('acc').close();toast(n?`已封存，裡面 ${n} 筆帳都還在`:'已刪除 '+x.n)})}
  if(g==='log'){gL=null;goAcc('lg');return go(async()=>{gL=await cloud.log(gB);gDraw()})}
  if(g==='csv')return go(async()=>{const l=cloud.list(gB);if(!l.length)return gSay('裡面還沒有帳。',true);await csvOf(l,x.n);gSay(`已下載 ${l.length} 筆。`)});
  if(g==='adopt')return go(async()=>{const id=await cloud.adopt(cloud.list(gB),{n:x.n,s:x.s,c:x.c});gB=id;gSay('已存成你自己的新帳本。')});
