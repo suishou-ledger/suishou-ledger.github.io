@@ -33,9 +33,9 @@ const cat=id=>cats().find(c=>c.id===id)||{id,n:'其他',s:'雜',c:7,k:'out'};
 const quicks=()=>[...(set.quick||QUICK),...(set.qi?[]:INQ)],qs=k=>quicks().filter(q=>q.k===k),qSave=a=>({quick:a,qi:true});
 /* 共同帳本：每本有名稱、成員、預設我出幾 % */
 const BOOKS=[{id:'home',n:'家庭帳單',s:'家',c:1,mem:['A'],p:100},{id:'friend',n:'朋友對帳單',s:'友',c:4,mem:['B','C'],p:100}];
-const books=()=>set.books||BOOKS,openB=()=>books().filter(b=>!b.h),book=id=>books().find(b=>b.id===id)||books().find(b=>b.id==='home')||books()[0];
+let bkA,bkB,bkL;const books=()=>{const a=set.books||BOOKS,b=cloud.books();if(a!==bkA||b!==bkB){bkA=a;bkB=b;bkL=[...a.map(x=>({...x,mem:[]})),...b];if(!bkL.length)bkL=[{...BOOKS[0],mem:[]}]}return bkL},whoN=e=>e.bn||cloud.who(e.b,e.by),openB=()=>books().filter(b=>!b.h),book=id=>{id=cloud.alias(id);return books().find(b=>b.id===id)||books().find(b=>!b.g)||books()[0]};
 /* o===false：沒勾，記帳時不列出來 */
-const offB=()=>openB().filter(b=>b.o!==false),noB=()=>!offB().length,curB=()=>{const l=offB();return l.find(b=>b.id===(set.book||'home'))||l[0]||openB()[0]||books()[0]};
+const offB=()=>openB().filter(b=>b.o!==false),noB=()=>!offB().length,curB=()=>{const l=offB();return l.find(b=>b.id===cloud.alias(set.book||'home'))||l[0]||openB()[0]||books()[0]};
 const optB=cur=>books().filter(b=>!b.h&&b.o!==false||b.id===cur);
 const bopts=cur=>optB(cur).map(b=>`<option value="${esc(b.id)}" ${b.id===cur?'selected':''}>${esc(b.n)}</option>`).join('');
 let bkF=null,bkW=null;const formB=()=>offB().find(b=>b.id===bkF)||curB();
@@ -345,7 +345,7 @@ async function readQR(files){
 /* 依習慣猜：這個時段常記的，或每個月這幾天會記的 */
 function guesses(k){
  const now=new Date(),h=now.getHours()+now.getMinutes()/60,td=back(0),g={};
- for(const e of all())if(e.n&&!e.it&&e.k===k&&e.d<=td)(g[e.k+'|'+norm(e.n)]??=[]).push(e);
+ for(const e of all())if(!e.ot&&e.n&&!e.it&&e.k===k&&e.d<=td)(g[e.k+'|'+norm(e.n)]??=[]).push(e);
  const out=[];
  for(const es of Object.values(g)){
   es.sort((a,b)=>(a.d+a.t<b.d+b.t?1:-1));
@@ -379,14 +379,14 @@ const wipe=async old=>{for(const[m,l]of Object.entries(trash)){const k=Object.ke
 function sweep(){if(!swept){swept=true;wipe(true).catch(()=>{})}}
 const revive=async(m,id,e)=>{const{del,...x}=e;await putM(m,{e:{[id]:x},x:{[id]:null}})};
 const putS=patch=>queue(()=>put(ref,patch));
-const failMsg=e=>e?.code==='quota_exceeded'?'儲存空間滿了，先匯出 CSV 再刪掉舊紀錄':'沒有存進去，請確認網路後再試一次';
+const failMsg=e=>e?.code==='denied'?'只有記這筆的人和建立者可以改':e?.code==='closed'?'這本帳已經封存或刪除，不能再改':e?.code==='quota_exceeded'?'儲存空間滿了，先匯出 CSV 再刪掉舊紀錄':'沒有存進去，請確認網路後再試一次';
 const can=()=>{if(ref&&setOK&&monOK&&!dead)return true;toast('還沒連上你的帳本，請稍等一下');return false};
 const saveS=async p=>{try{await putS(p);return true}catch(e){toast(failMsg(e));return false}};
 
 async function record(items){
  if(!can())return false;
  const now=new Date(),td=iso(now),by={},made=[];
- for(const y of items){const x=noB()?{...y,sh:false}:y,d=x.d||td,id=uid(),e={d,t:d===td?p2(now.getHours())+':'+p2(now.getMinutes()):'',n:x.n,a:x.a,c:x.c,k:x.k,sh:!!x.sh,b:x.sh?x.b||curB().id:null,my:x.sh&&typeof x.my==='number'?x.my:null,at:Date.now()};(by[d.slice(0,7)]??={})[id]=e;made.push({...e,id})}
+ for(const y of items){const x=noB()||y.sh&&!openB().some(b=>b.id===cloud.alias(y.b||curB().id))?{...y,sh:false}:y,d=x.d||td,id=uid(),e={d,t:d===td?p2(now.getHours())+':'+p2(now.getMinutes()):'',n:x.n,a:x.a,c:x.c,k:x.k,sh:!!x.sh,b:x.sh?x.b||curB().id:null,my:x.sh&&typeof x.my==='number'?x.my:null,at:Date.now()};(by[d.slice(0,7)]??={})[id]=e;made.push({...e,id})}
  try{for(const m in by)await putE(m,by[m])}catch(e){toast(failMsg(e));return false}
  const o=made[0],undo=async()=>{try{for(const m in by)await putE(m,Object.fromEntries(Object.keys(by[m]).map(i=>[i,null])));toast('已復原')}catch(e){toast(failMsg(e))}};
  toast(made.length>1?`記下 ${made.length} 筆，共 ${money(made.reduce((s,e)=>s+e.a,0))} 元`:`記下 ${o.n||cat(o.c).n} ${money(o.a)} 元${o.d===td?'':'（'+dl8(o.d)+'）'}${o.sh?'，已加入'+book(o.b).n:''}`,
@@ -441,7 +441,7 @@ const byNew=(a,b)=>a.d===b.d?b.at-a.at:a.d<b.d?1:-1;
 const inPer=(p,co)=>inRange(...range(p),co);
 const inRange=(a,b,co)=>{return all().filter(e=>e.d>=a&&e.d<=b&&(co?e.sh&&book(e.b).id===(bkW||curB().id):!e.sh||incl)).map(e=>co?e:mine(e)).filter(e=>e.a>0)};
 const sumK=(es,k)=>Math.round(es.filter(e=>e.k===k).reduce((s,e)=>s+e.a,0)*100)/100;
-const rowH=(e,sub)=>{const c=cat(e.c);return`<button class="row" data-id="${esc(e.id)}">${seal(c)}<span>${esc(e.n||c.n)}<small>${e.sh?`<span class="st">${esc(book(e.b).n)}</span>`:''}${sub}${e.whole?`　整筆 ${money(e.whole)}，我出 ${money(paid(e))}`:e.sh&&tab==='co'&&paid(e)!==e.a?`　我出 ${money(paid(e))}`:''}</small></span><span class="amt">${money(e.a)}</span></button>`};
+const rowH=(e,sub)=>{const c=cat(e.c);return`<button class="row" data-id="${esc(e.id)}">${seal(c)}<span>${esc(e.n||c.n)}<small>${e.sh?`<span class="st">${esc(book(e.b).n)}</span>`:''}${e.sh&&(e.bn||e.by&&cloud.many(e.b))?`<span class="wb">${esc(whoN(e))} 記的</span>`:''}${sub}${e.whole?`　整筆 ${money(e.whole)}，我出 ${money(paid(e))}`:e.sh&&!e.ot&&!e.bn&&tab==='co'&&paid(e)!==e.a?`　我出 ${money(paid(e))}`:''}</small></span><span class="amt">${money(e.a)}</span></button>`};
 function drawOver(){
  const co=tab==='co',w=barK==='out'?'支出':'收入',es=inPer(per,co),o=sumK(es,'out'),n=sumK(es,'in'),tot=barK==='out'?o:n,ks=es.filter(e=>e.k===barK),td=back(0),[from,to]=range(per),now=from<=td&&td<=to;
  $('ovT').textContent=co?book(bkW||curB().id).n:(incl?'個人加共同':'個人')+w;$('bkC').hidden=$('bkV').hidden=!co||books().length<2;if(co){const v=bkW||curB().id;$('bkV').innerHTML=books().map(b=>`<option value="${esc(b.id)}" ${b.id===v?'selected':''}>${esc(b.n)}</option>`).join('')}$('ovK').textContent=w;$('ovK').dataset.k=barK;$('ovK').setAttribute('aria-label',`目前看${w}，按一下改看${barK==='out'?'收入':'支出'}`);
@@ -566,8 +566,8 @@ function drawSet(){
  const hasK=setP==='c'||setP==='q'&&setQ==='own';$('setK').hidden=!hasK;$('setK').textContent=catK==='out'?'支出':'收入';$('setK').dataset.k=catK;$('setK').setAttribute('aria-label',`目前設定${catK==='out'?'支出':'收入'}，按一下改成${catK==='out'?'收入':'支出'}`);
  theme();
  const cu=noB()?null:curB().id;
- $('books').innerHTML=books().map(b=>`<div class="bk ${b.id===cu?'on':b.h?'off':''}">${b.h?'<span></span>':`<label class="ck"><input type="checkbox" data-o="${esc(b.id)}" ${b.o===false?'':'checked'} aria-label="記帳時可以選${esc(b.n)}"></label>`}${seal(b)}<span><b>${esc(b.n)}</b><small>${esc(['我',...b.mem].join('、'))}${b.h?'（已封存）':''}</small></span>${b.id===cu?'<em>使用中</em>':b.h?'<span></span>':`<button data-u="${esc(b.id)}">切換</button>`}<button data-e="${esc(b.id)}" aria-label="修改${esc(b.n)}">修改</button></div>`).join('');
- $('accR').innerHTML=`<button class="arow" data-s="me"><span class="who">${ava('width:44px;height:44px;border-radius:16px;font-size:19px')}<span><b>${esc(me().n)}</b><br><span class="mu">${esc(cloud.email)}</span></span></span><span>帳號管理</span></button><button class="arow" data-s="split"><span>拆帳</span><span>打開</span></button><button class="arow" data-s="bin"><span>最近刪除</span><span>${binL().length} 筆</span></button><button class="arow" data-s="out"><span>登出</span></button>`;
+ $('books').innerHTML=books().map(b=>`<div class="bk ${b.id===cu?'on':b.h?'off':''}">${b.h?'<span></span>':`<label class="ck"><input type="checkbox" data-o="${esc(b.id)}" ${b.o===false?'':'checked'} aria-label="記帳時可以選${esc(b.n)}"></label>`}${seal(b)}<span><b>${esc(b.n)}</b><small>${esc(b.mem.length?['我',...b.mem].join('、'):'只有我')}${b.note||(b.h?'（已封存）':'')}</small></span>${b.id===cu?'<em>使用中</em>':b.h?'<span></span>':`<button data-u="${esc(b.id)}">切換</button>`}<button data-e="${esc(b.id)}" aria-label="修改${esc(b.n)}">修改</button></div>`).join('');
+ $('accR').innerHTML=`<button class="arow" data-s="me"><span class="who">${ava('width:44px;height:44px;border-radius:16px;font-size:19px')}<span><b>${esc(me().n)}</b><br><span class="mu">${esc(cloud.email)}</span></span></span><span>帳號管理</span></button><button class="arow" data-s="split"><span>拆帳</span><span>打開</span></button><button class="arow" data-s="bin"><span>最近刪除</span><span>${binL().length} 筆</span></button>${cloud.admin()?`<button class="arow" data-s="ad"><span>管理使用者</span><span>${cloud.asks()?cloud.asks()+' 個申請':'查看'}</span></button>`:''}<a class="arow" href="privacy.html"><span>隱私說明</span><span>查看</span></a><button class="arow" data-s="out"><span>登出</span></button>`;
  $('tint').checked=!!set.tint;
  const cs=cats(catK);
  const srt=(l,n)=>{const b=$(l==='cats'?'cSort':'qSort'),o=sorting===l;b.textContent=o?'完成':'排序';b.classList.toggle('go',o);b.hidden=n<2;$(l==='cats'?'cAdd':'qAdd').hidden=o};
@@ -580,14 +580,14 @@ function drawSet(){
  const r=Object.entries(set.rules||{}).filter(x=>x[1]);
  $('rules').innerHTML=r.map(([w,id])=>`<div class="it">${seal(cat(id))}<span>「${esc(w)}」記成${esc(cat(id).n)}</span><span class="ops"><button data-w="${esc(w)}">忘記</button></span></div>`).join('')||'<p class="mu" style="margin-top:10px">目前沒有。你改掉自動判斷的分類後，就會出現。</p>';
 }
-function draw(){drawForm();drawTap();drawOver();drawSet()}
+function draw(){drawShare();drawForm();drawTap();drawOver();drawSet()}
 /* 看收入時換淺色系 */
 function theme(){document.documentElement.dataset.k=tab==='main'?shown():tab==='spl'||tab==='bin'?'out':tab==='set'?$('setK').hidden?'out':catK:barK}
 function show(t){tab=t;pane='p';sorting=null;setP='a';setQ='own';drawSet();filt=null;lim=150;theme();for(const[i,k]of[['tabMain','main'],['tabMe','me'],['tabCo','co'],['tabSet','set']])$(i).setAttribute('aria-current',k===t);$('main').hidden=t!=='main';$('over').hidden=t!=='me'&&t!=='co';$('set').hidden=t!=='set';$('spl').hidden=t!=='spl';$('bin').hidden=t!=='bin';if(t==='bin'){$('tabSet').setAttribute('aria-current',true);drawBin()}if(t==='spl'){$('tabSet').setAttribute('aria-current',true);drawSplit()}drawOver();scrollTo(0,0)}
 
 /* 修改視窗 */
 function dialog(title,body,acts,ok,okT='儲存',noT='取消',after){
- $('dT').textContent=title;$('dB').innerHTML=body;$('err').textContent='';
+ $('dB').classList.remove('ot');$('dT').textContent=title;$('dB').innerHTML=body;$('err').textContent='';
  $('dA').innerHTML=acts.map((a,i)=>`<button type="button" class="btn ${a[2]||''}" data-a="${i}">${a[0]}</button>`).join('')+'<span class="end"><button type="button" class="btn" data-x>'+noT+'</button><button class="btn go">'+okT+'</button></span>';
  const run=async f=>{if(!can())return $('err').textContent='還沒連上你的帳本，請稍等一下。';const bs=$('dA').querySelectorAll('button');bs.forEach(b=>b.disabled=true);let r;try{r=await f()}catch(e){r=failMsg(e)}bs.forEach(b=>b.disabled=false);if(typeof r==='string')$('err').textContent=r;else{$('dlg').close();after?.()}};
  $('dA').onclick=e=>{const b=e.target.closest('button');if(!b)return;if('x'in b.dataset){$('dlg').close();after?.()}else if(b.dataset.a)run(acts[b.dataset.a][1])};
@@ -638,6 +638,8 @@ function editor(title,x,okT,acts,save,after,warn=''){
  $('ris').oninput=sum;$('ris').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.classList.contains('ma')){const m=b.parentNode.querySelector('.rm');b.hidden=true;m.hidden=false;m.focus();return}b.parentNode.remove();sum()};
 }
 function editEntry(e){
+ if(e.lk||e.ot&&!e.ow)return seeEntry(e);
+ if(e.ot)queueMicrotask(()=>$('dB').classList.add('ot'));
  if(e.it)return editor('修改這張收據',e,'儲存',[['刪除整張',()=>drop(e),'del']],async f=>{
   const r0={...set.rules},ru=(f.it||[]).filter(q=>e.it[q.i]&&e.it[q.i].c!==q.c).map(q=>norm(q.n)),un=(y,k)=>{const h=set.rules;set.rules=r0;const u=unEdit(e,y,k);set.rules=h;return u};
   const n=await teach(e,f),{id,sub,...x}=e,y={...x,...f};if(f.d!==e.d)y.t='';
@@ -691,7 +693,7 @@ function editCat(x){
 /* 共同帳本：新增、修改 */
 function editBook(x){
  const o=x||{n:'',s:'',c:3,mem:[],p:100};let co=o.c;const used=x?all().filter(e=>e.sh&&book(e.b).id===x.id).length:0;
- dialog(x?'修改共同帳本':'新增共同帳本',`<label>名稱<input id="fn" maxlength="12" value="${esc(o.n)}"></label><label>成員（不用填自己，用頓號隔開）<input id="fm" maxlength="80" value="${esc(o.mem.join('、'))}"></label><label>預設我出多少（%）<input id="fp" inputmode="numeric" value="${o.p}"></label><label>圖示（一個字或一個表情符號）<input id="fs" maxlength="12" value="${esc(o.s)}"></label><label style="margin-bottom:2px">顏色</label><div class="sw">${COLORS.map((c,i)=>`<button type="button" data-n="${i}" style="background:${c}" aria-label="顏色 ${i+1}" aria-pressed="${i===co}"></button>`).join('')}</div>`,
+ dialog(x?'修改共同帳本':'新增共同帳本',`<label>名稱<input id="fn" maxlength="12" value="${esc(o.n)}"></label><label>預設我出多少（%）<input id="fp" inputmode="numeric" value="${o.p}"></label><label>圖示（一個字或一個表情符號）<input id="fs" maxlength="12" value="${esc(o.s)}"></label><label style="margin-bottom:2px">顏色</label><div class="sw">${COLORS.map((c,i)=>`<button type="button" data-n="${i}" style="background:${c}" aria-label="顏色 ${i+1}" aria-pressed="${i===co}"></button>`).join('')}</div>`,
   !x?[]:[[x.h?'取消封存':used?'封存':'刪除',async()=>{
    if(x.h){await putS({books:books().map(b=>b.id===x.id?{...b,h:false}:b)});return}
    if(openB().length<2)return'至少要留一本共同帳本。';if(!noB()&&curB().id===x.id)return'這本正在使用中，先切換到別本。';
@@ -699,7 +701,7 @@ function editBook(x){
    toast(used?`已封存，裡面 ${used} 筆帳都還在`:'已刪除');
   },x.h?'':'del']],
   async()=>{const n=$('fn').value.trim(),p=num($('fp').value.replace(/[%％]/,''));if(!n)return'先填帳本名稱。';if(p===null||p<0||p>100)return'預設我出多少，要在 0 到 100 之間。';
-   const ch=$('fs').value.trim()||n,s=globalThis.Intl?.Segmenter?[...new Intl.Segmenter().segment(ch)][0].segment:[...ch][0],f={n,s,c:co,p,mem:$('fm').value.split(/[、,，;；]/).map(q=>q.trim()).filter(Boolean).slice(0,20)};
+   const ch=$('fs').value.trim()||n,s=globalThis.Intl?.Segmenter?[...new Intl.Segmenter().segment(ch)][0].segment:[...ch][0],f={n,s,c:co,p};
    await putS({books:x?books().map(b=>b.id===x.id?{...b,...f}:b):[...books(),{id:uid(),...f}]})});
  $('dB').querySelector('.sw').onclick=e=>{const b=e.target.closest('button');if(!b)return;co=+b.dataset.n;$('dB').querySelectorAll('.sw button').forEach(q=>q.setAttribute('aria-pressed',q===b))};
 }
@@ -710,7 +712,7 @@ const ACC={
  prof:()=>prof(false),
  me:()=>`<div class="top ahero"><div class="who">${ava('')}<span><h1 style="margin:0">${esc(me().n)}</h1><p style="margin:0;overflow-wrap:anywhere">${esc(cloud.email)}</p></span></div></div>
   <section class="card"><button class="arow" data-s="prof"><span>暱稱和頭像</span><span>更改</span></button><button class="arow" data-s="code"><span>救援碼</span><span>查看</span></button></section>
-  <section class="card"><button class="arow" data-s="bak"><span>下載備份</span><span>下載</span></button><button class="arow" data-s="imp"><span>匯入備份</span><span>選檔案</span></button><p class="mu" style="margin-top:8px">備份檔沒有上鎖，打得開的人就看得到帳，請收好。</p></section>
+  <section class="card"><button class="arow" data-s="bak"><span>下載備份</span><span>下載</span></button><button class="arow" data-s="imp"><span>匯入備份</span><span>選檔案</span></button><p class="mu" style="margin-top:8px">備份檔只有個人的帳，共同帳本請到那一本裡下載。檔案沒有上鎖，請收好。</p></section>
   <section class="card" style="margin-bottom:28px"><button class="arow" data-s="out"><span style="font-weight:700">登出</span></button></section>`,
  out:()=>hero('要登出嗎？','帳都在雲端，下次用同一個 Google 登入就看得到。')+`<section class="card"><button class="big go" data-s="bye" style="margin-top:0">登出</button><button class="big btn" data-s="me" style="margin-top:10px">先不要</button></section>`};
 async function bakOut(){const o=cloud.backup();await dl.save({filename:'隨手記帳備份_'+back(0)+'.json',data:new Blob([JSON.stringify(o)],{type:'application/json'})});$('acc').close();toast('已下載備份')}
@@ -724,7 +726,7 @@ function bakIn(f){
   },'匯入')});
 }
 /* 暱稱和頭像顏色會真的存起來，其他欄位只是範例 */
-const me=()=>({n:'Tim',c:3,...(set.me||{})}),one1=t=>globalThis.Intl?.Segmenter?[...new Intl.Segmenter().segment(t)][0]?.segment:[...t][0],ava=(sz,m=me())=>`<span class="seal" style="background:${COLORS[m.c]||COLORS[3]};${sz}">${esc((one1(m.n)||'我').toUpperCase())}</span>`;
+const me=()=>({n:cloud.name,c:3,...(set.me||{})}),one1=t=>globalThis.Intl?.Segmenter?[...new Intl.Segmenter().segment(t)][0]?.segment:[...t][0],ava=(sz,m=me())=>`<span class="seal" style="background:${COLORS[m.c]||COLORS[3]};${sz}">${esc((one1(m.n)||'我').toUpperCase())}</span>`;
 let accS=[],accC=3;
 const prof=(first)=>{const m=me();accC=m.c;return`<div class="top ahero"><div class="who"><span id="pA">${ava('')}</span><span><h1 style="margin:0">${first?'歡迎加入':'個人資料'}</h1><p style="margin:0">${first?'填好就能開始記帳':'${esc(cloud.email)}'}</p></span></div></div><section class="card"><div class="af" style="margin-top:0"><label for="pN" style="margin:0 0 4px">暱稱</label><input id="pN" maxlength="12" autocomplete="off" value="${esc(m.n)}"></div><div class="af"><span>頭像顏色</span><span class="sw" id="avC" style="display:flex">${COLORS.map((c,i)=>`<button type="button" data-n="${i}" style="background:${c}" aria-label="顏色 ${i+1}" aria-pressed="${i===m.c}"></button>`).join('')}</span></div><p id="pE" role="alert" style="color:var(--red);font-size:14px;margin-top:8px"></p><button class="big go" id="pS" data-first="${first?1:''}" style="margin-top:8px">${first?'開始記帳':'儲存'}</button></section>`};
 function enter(){$('acc').close();show('main');toast('嗨 '+me().n+'，開始記帳吧')}
@@ -735,6 +737,7 @@ async function savePro(first){
 }
 function goAcc(k,d=1){
  if(k==='bye'){$('accB').innerHTML=hero('正在登出…','');return cloud.signOut()}
+ if(k==='ad'){gM=gE=gT='';gU=null;loadU().catch(e=>gSay(gErr(e),true))}
  if(k==='code'){$('acc').close();return cloud.code().then(o=>{if(!o)toast('找不到救援碼')})}
  if(k==='bak')return bakOut();if(k==='imp')return $('bfile').click();
  if(d<0){accS.pop();k=accS.pop();if(!k){$('acc').close();return}}
@@ -936,7 +939,7 @@ on('books','change',async e=>{
  const nx=offB().find(b=>b.id!==id);if(!c.checked&&was===id&&nx)p.book=nx.id;
  bkF=null;bkW=null;if(await saveS(p)){if(p.book)toast('現在會記到'+book(p.book).n);else if(!c.checked&&!nx)toast('記帳時不再顯示「加入共同」')}else drawSet();
 });
-on('books','click',async e=>{const b=pickB(e,'button');if(!b||!can())return;if(b.dataset.e)return editBook(books().find(x=>x.id===b.dataset.e));bkW=null;bkF=null;const u=b.dataset.u;if(await saveS({book:u,...(book(u).o===false?{books:books().map(x=>x.id===u?{...x,o:true}:x)}:{})}))toast('現在會記到'+book(b.dataset.u).n)});
+on('books','click',async e=>{const b=pickB(e,'button');if(!b||!can())return;if(b.dataset.e)return openBk(books().find(x=>x.id===b.dataset.e));bkW=null;bkF=null;const u=b.dataset.u;if(await saveS({book:u,...(book(u).o===false?{books:books().map(x=>x.id===u?{...x,o:true}:x)}:{})}))toast('現在會記到'+book(b.dataset.u).n)});
 const goSet=(p,q='own')=>{sorting=null;setP=p;setQ=q;drawSet();scrollTo(0,0)};
 on('stabs','click',e=>{const b=pickB(e,'button');if(b)goSet(b.dataset.p)});
 on('stabs','keydown',e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(!d)return;goSet('abcqe'[('abcqe'.indexOf(setP)+d+5)%5]);$('stabs').querySelector('[aria-selected=true]').focus()});
@@ -999,6 +1002,94 @@ async function connect(){
   col.onSnapshot(s=>{months=Object.fromEntries(s.docs.map(d=>[d.id,d.data()?.e||{}]));trash=Object.fromEntries(s.docs.map(d=>[d.id,d.data()?.x||{}]));if(!s.metadata.fromCache){monOK=true;sweep()}if(tab==='bin')drawBin();fresh();drawTap();drawOver()},lost);
   evC.onSnapshot(s=>{evs={...Object.fromEntries(s.docs.map(d=>[d.id,d.data()])),...J};if(!s.metadata.fromCache)evOK=true;if(tab==='spl')drawSplit()},lost);
  }catch{lost()}
+}
+/* 共同帳本的畫面：成員、邀請、變更紀錄、管理使用者 */
+let gB=null,gM='',gE='',gAsk='',gL=null,gU=null,gT='';
+const xBtn=(d,t,c='')=>`<button type="button" class="lnk ${c}" data-g="${d}">${t}</button>`,xRow=(l,r,sub='')=>`<div class="arow mr"><span class="g1">${l}${sub?`<small>${sub}</small>`:''}</span>${r}</div>`;
+const xHead=(t,p)=>`<div class="top ahero sm"><h1>${t}</h1><p>${p}</p></div>`+(gM?`<p class="gm" role="status">${esc(gM)}</p>`:'')+(gE?`<p class="gm bad" role="alert">${esc(gE)}</p>`:'');
+const mSeal=m=>`<span class="seal" style="background:${COLORS[m.c]||COLORS[3]};border-radius:50%">${esc((one1(m.n)||'人').toUpperCase())}</span>`,md=t=>{const x=new Date(t);return x.getMonth()+1+'/'+x.getDate()},leftD=t=>Math.max(1,Math.ceil((t-Date.now())/864e5));
+const gBook=()=>books().find(b=>b.id===gB);
+const stT={wait:'等對方加入',ask:'等管理者同意開通',no:'管理者沒有同意開通'};
+ACC.bk=()=>{
+ const x=gBook();if(!x)return xHead('共同帳本','這本帳已經不在你的清單裡。');
+ const i=x.g?cloud.info(x.id):{own:true,ok:true,mem:[{...me(),me:true,own:true,key:true}],inv:[]},del=i.gone;
+ if(del)return xHead(esc(x.n),`已刪除，還能救回 ${leftD(i.gone+7*864e5)} 天。`)+`<section class="card">${i.own?xRow('救回帳本',xBtn('back','救回'),'大家又能一起記'):''}${xRow('存成我自己的帳本',xBtn('adopt','存一份'),'用裡面的帳開一本新的')}${xRow('下載',xBtn('csv','下載'),'Excel 和 Numbers 都能開')}</section>`;
+ return xHead(esc(x.n),!i.ok?'正在等鑰匙':i.own?'你是建立者':'一起記的帳本')+(i.ok?'':'<section class="card"><p>你已經加入了。等其他成員打開一次隨手記帳，鑰匙就會自動交給你，你不用做任何事。</p></section>')+(!i.ok?`<section class="card">${xRow('離開帳本',xBtn('leave','離開','del'))}</section>`:
+ `<section class="card"><div class="sh"><h2>成員</h2><span class="mu">${i.mem.length} 人</span></div>${i.mem.map(m=>`<div class="arow mr">${mSeal(m)}<span class="g1"><b>${esc(m.n)}${m.me?'（我）':''}</b><small>${m.own?'建立者':(m.key?md(Date.parse(m.at))+' 加入':'已加入，等鑰匙')}${i.own&&!m.me&&m.email?`，${esc(m.email)}`:''}</small></span>${i.own&&!m.me?xBtn('kick" data-u="'+esc(m.u),'移除','del'):''}</div>`).join('')}${i.inv.map(v=>`<div class="arow mr"><span class="seal" style="background:var(--bg);border-radius:50%">…</span><span class="g1"><b>${esc(v.email)}</b><small>${stT[v.st]||''}</small></span>${xBtn('uninv" data-e="'+esc(v.email),v.st==='no'?'清掉':'取消')}</div>`).join('')}</section>`+
+ (i.own&&!i.arch?`<section class="card"><div class="sh"><h2>邀請成員</h2></div>${gAsk?`<p><b>${esc(gAsk)}</b> 還不能登入這個網站。要請管理者開通嗎？同意後，他登入就會看到你的邀請。</p><button type="button" class="big go" data-g="ask" style="margin-top:12px">申請開通</button><button type="button" class="big btn" data-g="noask" style="margin-top:10px">先不要</button>`:`<div class="af" style="margin-top:0"><label for="gI" class="mu">對方的 Gmail</label><input id="gI" type="email" inputmode="email" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="200" value="${esc(gT)}"></div><button type="button" class="big go" data-g="inv" style="margin-top:12px">送出邀請</button><p class="mu" style="margin-top:10px">不會自動寄信。請把網址傳給對方，他用這個 Gmail 登入就會看到邀請。${x.g?'':'加入的人看得到這本帳裡全部的紀錄。'}</p>`}</section>`:'')+
+ `<section class="card">${xRow(i.own?'名稱、圖示和我出的比例':'我出的比例',xBtn('name','修改'))}${x.g&&i.ok?xRow('變更紀錄',xBtn('log','查看'),'誰記了、改了、刪了什麼')+xRow('下載這本帳',xBtn('csv','下載'),'Excel 和 Numbers 都能開'):''}</section>`+
+ (x.g?`<section class="card" style="margin-bottom:28px">${i.own?`${i.mem.length>1?xRow('轉交建立者',xBtn('own','選成員'),'離開帳本前要先轉交'):''}${xRow(i.arch?'取消封存':'封存',xBtn(i.arch?'open':'arch',i.arch?'取消封存':'封存'),i.arch?'大家又能繼續記':'留著看，但不能再記')}${xRow('刪除帳本',xBtn('gone','刪除','del'),'7 天內可以救回')}`:xRow('離開帳本',xBtn('leave','離開','del'),'你記過的帳會留給其他成員')}</section>`:''));
+};
+const logT=r=>{const n=e=>e?`「${esc(e.n||cat(e.c).n)}」`:'一筆帳',b=esc(r.by),w=esc(r.who),a=r.now,o=r.old,ch=[];
+ if(r.kind==='edit'&&a&&o){if(o.a!==a.a)ch.push(`${money(o.a)} 元改成 ${money(a.a)} 元`);if(o.n!==a.n)ch.push(`原本叫「${esc(o.n)}」`);if(o.d!==a.d)ch.push(`日期 ${dl8(o.d)} 改成 ${dl8(a.d)}`);if(o.c!==a.c)ch.push(`分類改成${esc(cat(a.c).n)}`);if(!ch.length)ch.push('改了其他內容')}
+ else if(a&&a.a&&r.kind!=='name')ch.push(money(a.a)+' 元');
+ const t={add:`${b} 記了${n(a)}`,edit:`${b} 改了${n(a)}`,del:`${b} 刪了${n(a)}`,back:a?`${b} 救回${n(a)}`:`${b} 救回了帳本`,join:`${b} 加入了`,leave:`${b} 離開了`,kick:`${b} 移除了 ${w}`,own:`${b} 把建立者轉給 ${w}`,name:`${b} 改了帳本名稱或圖示`,arch:`${b} 封存了帳本`,open:`${b} 取消封存`,gone:`${b} 刪除了帳本`}[r.kind]||'';
+ return[t,ch.join('，')]};
+ACC.lg=()=>{const x=gBook();let d='';return xHead('變更紀錄',esc(x?.n||'')+'，最近 200 筆')+(!gL?'<section class="card"><p class="mu">讀取中…</p></section>':!gL.length?'<section class="card"><p class="mu">還沒有紀錄。</p></section>':(()=>{const g=new Map;for(const r of gL){const k=iso(new Date(r.at));(g.get(k)||g.set(k,[]).get(k)).push(r)}return[...g].map(([k,l])=>`<section class="card"><div class="sh"><h2>${k===back(0)?'今天，':''}${dl8(k)}</h2></div>${l.map(r=>{const[t,s]=logT(r),z=new Date(r.at);return`<div class="arow mr"><span class="g1">${t}${s?`<small>${s}</small>`:''}</span><span>${p2(z.getHours())}:${p2(z.getMinutes())}</span></div>`}).join('')}</section>`).join('')})())};
+ACC.iv=()=>{const l=cloud.inv();return`<div class="top ahero"><div class="tiles" aria-hidden="true">${TILE.map(([t,c])=>`<span class="seal" style="background:${COLORS[c]}">${t}</span>`).join('')}</div><h1>${l.length?'你收到邀請':'沒有新的邀請'}</h1><p>${l.length?'加入後，就能一起記同一本帳。':'有人邀請你時，會出現在這裡。'}</p></div>`+(gE?`<p class="gm bad" role="alert">${esc(gE)}</p>`:'')+l.map(i=>`<section class="card"><div class="who" style="gap:12px;margin-bottom:8px"><span class="seal" style="width:48px;height:48px;background:${COLORS[i.meta?.c??3]}">${esc(i.meta?.s||'共')}</span><span class="g1"><b>${esc(i.meta?.n||'共同帳本')}</b><small>${esc(i.from)} 邀請你</small></span></div><p class="mu">加入後，看得到這本帳全部的紀錄。你的個人帳不會被其他人看到。</p><button type="button" class="big go" style="margin-top:12px" data-g="yes" data-i="${esc(i.gid)}">加入</button><button type="button" class="big btn" style="margin-top:10px" data-g="nope" data-i="${esc(i.gid)}">不要加入</button></section>`).join('')};
+ACC.ad=()=>xHead('管理使用者','你決定誰能登入。你看不到別人的帳。')+(!gU?'<section class="card"><p class="mu">讀取中…</p></section>':
+ `${gU.asks.some(a=>!a.no)?`<section class="card"><div class="sh"><h2>等你同意</h2></div>${gU.asks.filter(a=>!a.no).map(a=>`<div class="ask2"><b>${esc(a.email)}</b><small class="mu">${esc(a.by||'')} 想邀請他</small><span><button type="button" class="btn" data-g="uno" data-e="${esc(a.email)}">拒絕</button><button type="button" class="btn go" data-g="uon" data-e="${esc(a.email)}">同意</button></span></div>`).join('')}</section>`:''}
+ <section class="card"><div class="sh"><h2>可以登入的人</h2><span class="mu">${gU.users.filter(u=>!u.off).length} 人</span></div>${gU.users.map(u=>xRow(esc(u.email),u.admin?'<span>管理者</span>':xBtn((u.off?'uon':'uoff')+'" data-e="'+esc(u.email),u.off?'恢復':'停用',u.off?'':'del'),u.off?'已停用，帳還留著':u.in?'用過了':'還沒登入過')).join('')}</section>
+ <section class="card" style="margin-bottom:28px"><div class="af" style="margin-top:0"><label for="gI" class="mu">直接開通一個 Gmail</label><input id="gI" type="email" inputmode="email" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="200" value="${esc(gT)}"></div><button type="button" class="big go" data-g="uadd" style="margin-top:12px">開通</button><p class="mu" style="margin-top:10px">同意一次就好，之後他用同一個 Google 帳號都能登入。</p></section>`);
+const MY=['bk','lg','iv','ad'],gTop=()=>$('acc').open&&MY.includes(accS[accS.length-1])?accS[accS.length-1]:null;
+const gDraw=()=>{const t=gTop();if(!t)return;const a=document.activeElement?.id==='gI',y=$('acc').scrollTop;if($('gI'))gT=$('gI').value;$('accB').innerHTML=ACC[t]();$('acc').scrollTop=y;if(a&&$('gI')){$('gI').focus();const v=$('gI').value;$('gI').value='';$('gI').value=v}};
+const gSay=(m,bad)=>{gM=bad?'':m;gE=bad?m:'';gDraw();$('acc').scrollTop=0},gGo=k=>{gM=gE=gAsk=gT='';if(!$('acc').open)accS=[];goAcc(k)};
+const gErr=e=>e?.code==='denied'?'只有建立者可以這樣做，或這本帳已經不在了。':e?.code==='closed'?'這本帳已經封存或刪除，不能再改。':e?.code==='quota_exceeded'?'數量到上限了。':'沒有完成，請確認網路後再試一次。';
+const openBk=x=>{gB=x.id;gGo('bk')};
+const loadU=async()=>{gU=await cloud.users();gDraw()};
+const csvOf=async(l,n)=>{const q=v=>{v=String(v??'');if(/^[=+\-@\t]/.test(v)&&isNaN(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'},s='\ufeff'+[['日期','時間','收支','項目','品項','分類','金額','記的人','備註'],...[...l].sort((a,b)=>a.d===b.d?a.at-b.at:a.d<b.d?-1:1).flatMap(e=>(e.it||[{n:'',c:e.c,a:e.a}]).map(x=>[e.d,e.t,e.k==='in'?'收入':'支出',e.n,x.n,cat(x.c).n,x.a,e.who,x.m||'']))].map(r=>r.map(q).join(',')).join('\r\n');await dl.save({filename:n.replace(/[\\/:*?"<>|]/g,'')+'_'+back(0)+'.csv',data:new Blob([s],{type:'text/csv'})})};
+/* 改名、圖示、比例 */
+function nameBook(x,own){let co=x.c;
+ dialog(own?'修改帳本':'我出的比例',(own?`<label>名稱<input id="fn" maxlength="12" value="${esc(x.n)}"></label>`:'')+`<label>我記帳時，預設我出多少（%）<input id="fp" inputmode="numeric" value="${x.p}"></label>`+(own?`<label>圖示（一個字或一個表情符號）<input id="fs" maxlength="12" value="${esc(x.s)}"></label><label style="margin-bottom:2px">顏色</label><div class="sw">${COLORS.map((c,i)=>`<button type="button" data-n="${i}" style="background:${c}" aria-label="顏色 ${i+1}" aria-pressed="${i===co}"></button>`).join('')}</div>`:''),[],async()=>{
+  const p=num($('fp').value.replace(/[%％]/,''));if(p===null||p<0||p>100)return'比例要在 0 到 100 之間。';
+  if(own){const n=$('fn').value.trim();if(!n)return'先填帳本名稱。';try{await cloud.rename(x.id,{n,s:one1($('fs').value.trim()||n),c:co})}catch(e){return gErr(e)}}
+  if(p!==x.p)await putS({books:books().map(b=>b.id===x.id?{...b,p}:b)});setTimeout(()=>gSay('已儲存。'),0)});
+ if(own)$('dB').querySelector('.sw').onclick=e=>{const b=e.target.closest('button');if(!b)return;co=+b.dataset.n;$('dB').querySelectorAll('.sw button').forEach(q=>q.setAttribute('aria-pressed',q===b))};
+}
+const sure=(t,p,okT,f,done)=>dialog(t,`<p>${p}</p>`,[],async()=>{try{await f()}catch(e){return gErr(e)}setTimeout(done,0)},okT,'先不要');
+let gBusy=false;
+async function onG(b){
+ const g=b.dataset.g,D=b.dataset,x=gBook(),i=x?.g?cloud.info(x.id):null;if(!can()||gBusy)return;if(!cloud.ready()){try{await cloud.sync()}catch{return gSay('還沒連上共同帳本，請確認網路後再試一次。',true)}}
+ const go=async f=>{gBusy=true;b.disabled=true;try{return await f()}catch(e){gSay(gErr(e),true)}finally{gBusy=false;b.disabled=false}};
+ if(g==='inv'||g==='ask'){const mail=(g==='ask'?gAsk:$('gI').value).trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail))return gSay('先填對方完整的 Gmail，例如 abc@gmail.com。',true);
+  return go(async()=>{gT=mail;if(!x.g){gB=await cloud.upgrade(x,(set.books||BOOKS).filter(q=>q.id!==x.id))}
+   const s=await cloud.invite(gB,mail,g==='ask');if($('gI')&&['ok','asked'].includes(s))$('gI').value='';gAsk='';
+   if(s==='closed'){gM=gE='';gAsk=mail;gDraw();return}if(['ok','asked'].includes(s))gT='';
+   gSay({ok:`已邀請 ${mail}。請把網址傳給他。`,asked:'已送出申請。管理者同意後，他就能登入並看到邀請。',self:'這是你自己的 Gmail。',member:'他已經是成員了。',full:'人數到上限了，一本最多 20 人。',bad:'這個 Gmail 看起來不對，請再檢查一次。',no:'管理者沒有同意這個人使用。要重新申請，請直接問管理者。'}[s]||'沒有完成，請再試一次。',!['ok','asked'].includes(s))})}
+ if(g==='noask'){gT=gAsk;gAsk='';return gDraw()}
+ if(g==='uninv')return go(async()=>{await cloud.uninvite(gB,D.e);gSay('已取消。')});
+ if(g==='kick'){const m=i.mem.find(q=>q.u===D.u);return sure('移除成員',`移除後，${esc(m.n)}馬上看不到這本帳。他記過的帳會留著，他也能在 7 天內帶走一份。`,'移除',()=>cloud.leave(gB,D.u),()=>gSay(`已移除${m.n}。`))}
+ if(g==='own'){const l=i.mem.filter(m=>!m.me&&m.key);if(!l.length)return gSay('要等成員拿到鑰匙，才能轉交。',true);return dialog('轉交建立者',`<label>轉交給<select id="gO">${l.map(m=>`<option value="${esc(m.u)}">${esc(m.n)}</option>`).join('')}</select></label><p class="mu" style="margin-top:10px">轉交後，邀請、移除和刪除都由他決定，你會變成一般成員。</p>`,[],async()=>{try{await cloud.owner(gB,$('gO').value)}catch(e){return gErr(e)}setTimeout(()=>gSay('已轉交。'),0)},'轉交')}
+ if(g==='gone')return sure('刪除帳本',`所有成員都不能再記。7 天內你可以救回，成員也可以各自存一份；之後會永遠刪除。`,'刪除',()=>cloud.state(gB,'gone'),()=>gSay('已刪除。'));
+ if(g==='leave')return sure('離開帳本','離開後就看不到這本帳。你記過的帳會留給其他成員。7 天內可以在「設定、共同」帶走一份。','離開',()=>cloud.leave(gB,cloud.uid),()=>{$('acc').close();show('set');goSet('b');toast('已離開')});
+ if(['arch','open','back'].includes(g))return go(async()=>{await cloud.state(gB,g);gSay({arch:'已封存。',open:'已取消封存。',back:'已救回。'}[g])});
+ if(g==='name')return x.g?nameBook(x,i.own):($('acc').close(),editBook(x));
+ if(g==='log'){gL=null;goAcc('lg');return go(async()=>{gL=await cloud.log(gB);gDraw()})}
+ if(g==='csv')return go(async()=>{const l=cloud.list(gB);if(!l.length)return gSay('裡面還沒有帳。',true);await csvOf(l,x.n);gSay(`已下載 ${l.length} 筆。`)});
+ if(g==='adopt')return go(async()=>{const id=await cloud.adopt(cloud.list(gB),{n:x.n,s:x.s,c:x.c});gB=id;gSay('已存成你自己的新帳本。')});
+ if(g==='yes'||g==='nope')return go(async()=>{await cloud.answer(D.i,g==='yes');const z=cloud.info(D.i);if(g==='yes'){gB=D.i;accS=[];gGo('bk');gSay(z?.ok?'加入了，現在記共同的帳會記到這一本。':'已加入，正在等鑰匙。')}else if(cloud.inv().length)gDraw();else $('acc').close()});
+ if(g==='uon'||g==='uoff'||g==='uno'||g==='uadd'){const mail=(g==='uadd'?$('gI').value:D.e).trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail))return gSay('先填完整的 Gmail，例如 abc@gmail.com。',true);
+  const run=async()=>{await cloud.user(mail,{uon:'on',uadd:'on',uoff:'off',uno:'no'}[g]);if(g==='uadd'){$('gI').value='';gT=''}await loadU()},say=()=>gSay({uon:`${mail} 可以登入了。`,uadd:`${mail} 可以登入了，請把網址傳給他。`,uoff:`已停用 ${mail}。`,uno:`已拒絕 ${mail}。`}[g]);
+  return g==='uoff'?sure('停用這個人',`${esc(mail)} 會馬上不能使用網站。他的帳不會刪除，恢復後還在。`,'停用',run,say):go(async()=>{await run();say()})}
+}
+$('acc').addEventListener('click',e=>{const b=e.target.closest?.('[data-g]');if(b){e.stopPropagation();onG(b)}else if(gTop()&&!e.target.closest('.abar')&&!e.target.closest('[data-s]'))e.stopPropagation()},true);
+$('acc').addEventListener('input',e=>{if(e.target.id==='gI')e.stopPropagation()},true);
+$('acc').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='gI'&&!e.isComposing){e.preventDefault();$('accB').querySelector('[data-g=inv],[data-g=uadd]')?.click()}},true);
+/* 設定、共同：收到的邀請與可以帶走的帳 */
+let ivT=false;
+function drawShare(){
+ if(setOK&&!ivT&&cloud.inv().length&&!$('acc').open&&!$('dlg').open){ivT=true;setTimeout(()=>gGo('iv'),0)}
+ const n=cloud.inv().length,c=cloud.copies();
+ $('gN').innerHTML=(n?`<button type="button" class="ivb" data-h="iv">收到 ${n} 個邀請<span>查看</span></button>`:'');
+ $('gC').innerHTML=c.length?`<div class="sh" style="margin-top:14px"><h2>可以帶走的帳</h2></div>${c.map(q=>`<div class="ask2"><b>${esc(q.meta.n)}</b><small class="mu">你已經不是成員，還剩 ${leftD(q.until)} 天可以帶走</small><span><button type="button" class="btn" data-h="cs" data-i="${esc(q.gid)}">下載</button><button type="button" class="btn go" data-h="cp" data-i="${esc(q.gid)}">存成我的帳本</button></span></div>`).join('')}`:'';
+ const d=$('tabSet'),k=n+(cloud.admin()?cloud.asks():0);d.classList.toggle('dot',k>0);d.setAttribute('aria-label',k?`設定，有 ${k} 件事等你處理`:'設定');
+}
+on('sP-b','click',async e=>{const b=pickB(e,'[data-h]');if(!b||!can())return;const h=b.dataset.h;if(h==='iv')return gGo('iv');const q=cloud.copies().find(z=>z.gid===b.dataset.i);if(!q)return;b.disabled=true;
+ try{const l=await cloud.copy(q.gid);if(h==='cs'){await csvOf(l,q.meta.n);toast(`已下載 ${l.length} 筆`)}else{await cloud.adopt(l,q.meta);await cloud.copyDrop(q.gid);toast('已存成你自己的帳本')}}catch(z){toast(gErr(z))}finally{b.disabled=false}});
+cloud.on(()=>{if(!setOK)return;drawShare();gDraw()});
+/* 別人記的帳：一般成員只能看 */
+function seeEntry(e){
+ dialog(e.n||cat(e.c).n,`<div class="arow"><span>金額</span><span>${money(e.a)} 元</span></div><div class="arow"><span>日期</span><span>${dl8(e.d)}${e.t?' '+esc(e.t):''}</span></div><div class="arow"><span>分類</span><span>${esc(cat(e.c).n)}</span></div><div class="arow"><span>帳本</span><span>${esc(book(e.b).n)}</span></div><div class="arow"><span>記的人</span><span>${esc(whoN(e))}</span></div>${(e.it||[]).map(q=>`<div class="arow"><span>${esc(q.n)}${q.m?`<br><span class="mu">${esc(q.m)}</span>`:''}</span><span>${money(q.a)}</span></div>`).join('')}<p class="mu" style="margin-top:10px">${e.lk?'這本帳已封存，不能修改。':'只有記這筆的人和建立者可以修改。'}</p>`,[],async()=>{},'知道了');$('dA').querySelector('[data-x]').hidden=true;
 }
 function start(d){if(d?.t){$('txt').value=d.t;kind=d.k||'out';kindT=!!d.q;share=!!d.s;chosen=d.c||null}draw();connect();wake()}
 const hot=window.claude?.hot;
