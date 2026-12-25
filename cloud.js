@@ -30,7 +30,8 @@ const remember=(uid,K)=>kv('readwrite',s=>s.put(K,uid)).catch(()=>{}),recall=uid
 /* ---- Google 雲端硬碟的隱藏空間：只放鑰匙 ---- */
 const DR='https://www.googleapis.com/';
 async function drive(tok,path,opt={}){
- const r=await fetch(DR+path,{...opt,headers:{Authorization:'Bearer '+tok,...opt.headers}});
+ let r;for(let n=0;;n++){try{r=await fetch(DR+path,{...opt,headers:{Authorization:'Bearer '+tok,...opt.headers}})}catch(e){if(n>2)throw Object.assign(new Error('drive net'),{drive:0,why:''})}
+  if(r&&(r.status<500&&r.status!==429||n>2))break;r=null;await new Promise(q=>setTimeout(q,700*2**n))}
  if(!r.ok){let why='';try{why=JSON.stringify(await r.json())}catch{}throw Object.assign(new Error('drive '+r.status),{drive:r.status,why})}
  return r.json();
 }
@@ -41,7 +42,9 @@ async function driveKeys(tok,uid){
 }
 async function driveSave(tok,uid,raw){
  const b='x'+hex(rnd(12)),body=`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({name:'ledger-key.json',parents:['appDataFolder']})}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${JSON.stringify({v:1,uid,k:b64(raw)})}\r\n--${b}--`;
- await drive(tok,'upload/drive/v3/files?uploadType=multipart&fields=id',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body});
+ const f=await drive(tok,'upload/drive/v3/files?uploadType=multipart&fields=id',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body});
+ /* 直接用檔案編號讀回來核對。用清單找的話，剛存的檔案有時還沒出現 */
+ const j=await drive(tok,`drive/v3/files/${encodeURIComponent(f.id)}?alt=media`);if(j?.uid!==uid||j.k!==b64(raw))throw new Error('drive verify');
 }
 
 /* ---- 畫面 ---- */
@@ -58,9 +61,9 @@ function askLogin(msg){
  if(g('gIn'))g('gIn').onclick=()=>{g('gIn').disabled=true;g('gIn').textContent='前往 Google…';google()};
 }
 const wait=(t='正在打開帳本…')=>page('隨手記帳',t,'');
-const leave=async()=>{await forget();await sb.auth.signOut({scope:'local'}).catch(()=>{});location.replace(location.pathname)};
-function showCode(code,first){return new Promise(done=>{
- page('收好你的救援碼','Google 裡的鑰匙不見時，要靠它打開個人帳。',`<div class="rc" id="rcT">${esc(code)}</div>${btn('rcC','複製','btn')}<p style="margin-top:14px">請抄下來或存進密碼管理工具，不要傳給別人。鑰匙和救援碼都不見，帳就打不開，管理者也救不回來。</p>${first?`<div class="af"><label for="rcI">輸入最後 4 個字，確認你收好了</label><input id="rcI" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false"></div><p id="rcE" role="alert" style="color:var(--red);font-size:14px;min-height:20px"></p>`:''}${btn('rcK',first?'收好了，開始記帳':'回到帳本')}`);
+const leave=async()=>{await Promise.race([push.off().catch(()=>{}),new Promise(r=>setTimeout(r,3000))]);await forget();await sb.auth.signOut({scope:'local'}).catch(()=>{});location.replace(location.pathname)};
+function showCode(code,first,full){return new Promise(done=>{
+ page('收好你的救援碼','Google 裡的鑰匙不見時，要靠它打開個人帳。',`${full?'<p class="warn" role="alert" style="margin:0 0 14px">你的 Google 雲端硬碟滿了，鑰匙存不進去。還是可以正常記帳，但換手機、換瀏覽器或登出後再登入，都要輸入這組救援碼，請一定要存好。</p>':''}<div class="rc" id="rcT">${esc(code)}</div>${btn('rcC','複製','btn')}<p style="margin-top:14px">請抄下來或存進密碼管理工具，不要傳給別人。鑰匙和救援碼都不見，帳就打不開，管理者也救不回來。</p>${first?`<div class="af"><label for="rcI">輸入最後 4 個字，確認你收好了</label><input id="rcI" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false"></div><p id="rcE" role="alert" style="color:var(--red);font-size:14px;min-height:20px"></p>`:''}${btn('rcK',first?'收好了，開始記帳':'回到帳本')}`);
  g('rcC').onclick=async()=>{try{await navigator.clipboard.writeText(code);g('rcC').textContent='已複製'}catch{g('rcC').textContent='請手動抄下'}};
  g('rcK').onclick=()=>{if(first&&clean(g('rcI').value)!==code.slice(-4)){g('rcE').textContent='和救援碼的最後 4 個字不一樣。';g('rcI').focus();return}done()};
 })}
@@ -70,7 +73,7 @@ function askCode(row,uid,why){return new Promise(done=>{
  g('rcK').onclick=async()=>{const c=clean(g('rcI').value);if(c.length!==24){g('rcE').textContent=`救援碼是 24 個字，現在有 ${c.length} 個。`;return}
   g('rcK').disabled=true;try{done({raw:await unwrap(row,c,uid),code:c})}catch{g('rcE').textContent='打不開，請檢查有沒有抄錯。救援碼裡沒有 0、1、I、O。';g('rcK').disabled=false}};
 })}
-const oops=(t,again=()=>location.reload())=>new Promise(()=>{page('暫時打不開',esc(t),btn('rt','再試一次')+btn('lo','登出','btn'));g('rt').onclick=again;g('lo').onclick=leave});
+const oops=(t,again=()=>location.reload(),why='')=>new Promise(()=>{page('暫時打不開',esc(t),btn('rt','再試一次')+btn('lo','登出，重新登入','btn')+(why?`<p class="mu" style="margin-top:12px;overflow-wrap:anywhere">一直打不開的話，把這行告訴管理者：<br>${esc(why.slice(0,160))}</p>`:''));g('rt').onclick=again;g('lo').onclick=leave});
 
 /* ---- 拿鑰匙 ---- */
 const ok=r=>{if(r.error)throw r.error;return r.data};
@@ -97,14 +100,15 @@ async function unlock(ses){
  let have;
  try{have=await driveKeys(tok,uid)}catch(e){
   if(e.drive===401||e.drive===403&&/insufficient|scope/i.test(e.why)){await new Promise(()=>{page('還差一個勾選','剛才沒有勾選「使用這個 App 自己的資料」，所以沒地方放鑰匙。',btn('ag','再登入一次，這次要勾選'));g('ag').onclick=()=>google(true)})}
-  if(e.drive===403)await oops('Google 雲端硬碟的功能還沒有開啟，請通知管理者。');
+  if(e.drive===403)await oops('Google 雲端硬碟不讓網站存鑰匙，請通知管理者。',undefined,e.why.replace(/\s+/g,' '));
   throw e;
  }
  if(!row){
   /* 第一次：做鑰匙。先放 Google 再登記；使用者確認收好救援碼才算完成 */
-  const raw=rnd(32),code=newCode(),K=await keysOf(raw),chk=await chkOf(K,uid);
-  await driveSave(tok,uid,raw);if(!(await driveKeys(tok,uid)).some(k=>b64(k)===b64(raw)))throw new Error('drive verify');
-  await showCode(code,true);wait();
+  const old=have.find(k=>k.length===32),raw=old||rnd(32),code=newCode(),K=await keysOf(raw),chk=await chkOf(K,uid);
+  /* 雲端硬碟滿了就先不放鑰匙：這台裝置照常用，換裝置時改用救援碼 */
+  let full=false;if(!old)try{await driveSave(tok,uid,raw)}catch(e){if(e.drive===403&&/quota/i.test(e.why))full=true;else throw e}
+  await showCode(code,true,full);wait();
   const r=await sb.from('vault_keys').insert({chk,...await wrap(raw,code,uid)});
   if(r.error){if(r.error.code!=='23505')throw r.error;await oops('另一台裝置剛剛已經設定好了，請重新打開。剛才那組救援碼不用留。')}
   await remember(uid,K);return{uid,email,name,K,code};
@@ -282,6 +286,29 @@ function shared({uid,email,nick},db,b){
  };
  return{sync,settings,col,api,fresh};
 }
+/* 通知：只有管理者用得到。網站沒開也能收到 */
+const push={
+ can:()=>'serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window,
+ ios:()=>/iPad|iPhone|iPod/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1,
+ reg:()=>navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready),
+ rpc:async(n,a)=>ok(await sb.rpc('lg_push_'+n,a)),
+ key:'',
+ async getKey(){for(let i=0;i<12&&!this.key;i++){this.key=await this.rpc('key')||'';if(!this.key)await new Promise(r=>setTimeout(r,1500))}if(!this.key)throw new Error('no key');return this.key},
+ async save(s){const j=s.toJSON();await this.rpc('on',{p_endpoint:s.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth})},
+ async state(){
+  if(!this.can())return this.ios()&&!navigator.standalone?'home':'none';
+  if(Notification.permission==='denied')return'denied';
+  const s=await(await this.reg()).pushManager.getSubscription();
+  if(s&&Notification.permission==='granted'){await this.save(s);return'on'}return'off'},
+ async on(){ /* 要在按下按鈕的當下就問，不然 iPhone 不會跳出詢問 */
+  if(await Notification.requestPermission()!=='granted')return Notification.permission==='denied'?'denied':'off';
+  const k=await this.getKey(),r=await this.reg(),b=Uint8Array.from(atob(k.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+  let s;try{s=await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b})}catch(e){if(e.name!=='InvalidStateError')throw e;await(await r.pushManager.getSubscription())?.unsubscribe();s=await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b})}
+  await this.save(s);await this.rpc('test',{p_endpoint:s.endpoint});return'on'},
+ sub:async()=>push.can()?(await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription():null,
+ async off(){const s=await this.sub();if(s){await this.rpc('off',{p_endpoint:s.endpoint});await s.unsubscribe()}return'off'},
+ async test(){const s=await this.sub();if(!s)throw new Error('no sub');await this.rpc('test',{p_endpoint:s.endpoint})}
+};
 /* ---- 備份與匯入（同一種檔案）---- */
 const MON=/^\d{4}-(0[1-9]|1[0-2])$/;
 const base=uid=>'data/users/'+uid+'/';
@@ -302,6 +329,7 @@ const script=src=>new Promise((y,n)=>{const e=document.createElement('script');e
 async function boot(){
  const url=new URL(location.href),back=url.searchParams.get('error_description')||url.searchParams.get('error');
  const{data:{session}}=await sb.auth.getSession();
+ const go=url.searchParams.get('go')==='users'?'users':'';
  if(url.search)history.replaceState(null,'',url.pathname);
  if(!session)return askLogin(back?'沒有完成登入，請再試一次。':'');
  wait();
@@ -314,9 +342,9 @@ async function boot(){
  const save=({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);return Promise.resolve()};
  const caps={db:{doc:p=>p===b+'settings'?sh.settings:db.doc(p),collection:p=>p===b+'ledger/months'?sh.col:db.collection(p)},user:{id:async()=>me.uid},downloads:{save}};
  window.claude={use:async n=>caps[n]||null};
- window.cloud={...sh.api,email:me.email,name:me.name,signOut:leave,backup:()=>backup(db,me.uid),restore:async o=>{const r=await restore(db,me.uid,o);await sh.api.tidy().catch(()=>{});return r},
+ window.cloud={...sh.api,go,push,email:me.email,name:me.name,signOut:leave,backup:()=>backup(db,me.uid),restore:async o=>{const r=await restore(db,me.uid,o);await sh.api.tidy().catch(()=>{});return r},
   code:async()=>{const c=db.all().get(b+'recovery')?.code;if(!c)return false;document.body.classList.add('locked');G.hidden=false;await showCode(c,false);G.hidden=true;G.innerHTML='';document.body.classList.remove('locked');return true}};
  await script('app.js');G.hidden=true;G.innerHTML='';document.body.classList.remove('locked');
 }
-boot().catch(e=>{console.error(e);oops('沒有連上帳本，請確認網路後再試一次。')});
+boot().catch(e=>{console.error(e);oops('沒有連上帳本，請確認網路後再試一次。',undefined,`${e?.message||e}${e?.code?' '+e.code:''}${e?.why?' '+(/"(?:reason|status)":"(\w+)"/.exec(e.why)?.[1]||''):''}`)});
 })();
