@@ -456,8 +456,7 @@ function drawOver(){
  let at=0;
  const ch=chart||set.chart||'p';$('pie').style.display=$('chB').style.display=bs.length?'':'none';
  $('pie').setAttribute('class',ch);$('pie').setAttribute('viewBox',ch==='b'?'0 0 320 236':'0 0 260 236');
- $('chB').setAttribute('aria-label',ch==='b'?'改看圓餅圖':'改看長條圖');
- $('chB').innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(ch==='b'?'<path d="M11 4a8.500 8.500 0 1 0 9 9h-9z"/><path d="M15 3.500A8 8 0 0 1 20.500 9H15z"/>':'<path d="M4 20h16M7 16v-4M12 16V5M17 16V9"/>')+'</svg>';
+ for(const b of $('chB').children)b.setAttribute('aria-pressed',b.dataset.c===ch);
  $('pie').innerHTML=ch==='b'?barsSvg(bs):bs.map(([id,v])=>{const f=v/ps,c=cat(id),L=Math.max(1,f*C-(bs.length>1?2:0)),mid=(at+f/2)*2*Math.PI-Math.PI/2,g=`<g opacity="${filt&&filt!==id?.25:1}"><circle data-c="${esc(id)}" cx="130" cy="118" r="74" fill="none" stroke="${DEEP[c.c]||DEEP[7]}" stroke-width="34" stroke-dasharray="${L} ${C-L}" stroke-dashoffset="${-at*C}" transform="rotate(-90 130 118)"><title>${esc(c.n)} ${money(v)} 元，${pct(v)}</title></circle>${f>=.04?`<text x="${130+106*Math.cos(mid)}" y="${118+106*Math.sin(mid)+6}" text-anchor="middle" font-size="16" font-weight="700">${esc(c.s)}</text>`:''}</g>`;at+=f;return g}).join('')+(bs.length?`<text x="130" y="112" text-anchor="middle" font-size="14">${esc(filt?cat(filt).n:'合計')}</text><text x="130" y="136" text-anchor="middle" font-size="${money(filt?by[filt]:ps).length>8?16:21}" font-weight="700">${money(filt?by[filt]:ps)}</text>`:'');
  $('bars').innerHTML=bs.map(([id,v])=>{const c=cat(id);return`<button class="bar" data-c="${esc(id)}"><i style="background:${DEEP[c.c]||DEEP[7]}"></i>${seal(c)}<span>${esc(c.n)}</span><span class="amt">${money(v)}</span><span class="pc">${pct(v)}</span></button>`}).join('')||`<p class="mu" style="padding-bottom:8px">${!monOK?'讀取中…':co?`這段期間還沒有共同的${w}。記帳時打開「加入共同」，就會列在這裡。`:`這段期間還沒有個人${w}。`}</p>`;
  /* 重點 */
@@ -823,7 +822,7 @@ on('hAmt','click',e=>{const b=e.target.closest('button'),h=hist();if(!b||!!b.dat
 on('hU','click',e=>{const b=pickB(e,'button');if(!b)return;const h=hist();h.u=b.dataset.u;hSel=null;drawHist();saveHist();if(h.u==='c')askHist()});
 on('hG','click',e=>{const i=e.target.dataset?.i;if(i){hSel=+i;drawHist()}});
 on('hD','click',e=>{const b=pickB(e,'[data-s]');if(b){hSel+=+b.dataset.s;drawHist();const x=$('hG').querySelector(`[data-i="${hSel}"]`).getBoundingClientRect(),o=$('hS').getBoundingClientRect();if(x.left<o.left)$('hS').scrollLeft-=o.left-x.left+20;if(x.right>o.right)$('hS').scrollLeft+=x.right-o.right+20}});
-on('chB','click',()=>{chart=(chart||set.chart||'p')==='b'?'p':'b';drawOver();if(setOK&&!dead)saveS({chart})});
+on('chB','click',e=>{const b=e.target.closest('button');if(!b||b.dataset.c===(chart||set.chart||'p'))return;chart=b.dataset.c;drawOver();if(setOK&&!dead)saveS({chart})});
 on('tabs','click',e=>{const b=pickB(e,'button');if(b)goP(b.dataset.p)});
 on('tabs','keydown',e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(!d)return;const a=ord('t');goP(a[(a.indexOf(pane)+d+3)%3]);$('tabs').querySelector('[aria-selected=true]').focus()});
 on('focB','click',e=>openRow(e));
@@ -1226,11 +1225,11 @@ async function onK(b){
 const gGo2=k=>{gM=gE=gAsk=gT=spA='';goAcc(k)};
 setInterval(()=>{if(setOK&&cloud.admin()&&cloud.ready()&&!document.hidden&&Date.now()-hlT>6*36e5){hlT=Date.now();loadH().catch(e=>console.error(e))}},4000);
 /* 操作介紹：手繪圖，左右滑。圖由 guide/draw.mjs 產生 */
-const GV='8c8c3396',GD=[
+const GV='d89ae760',GD=[
  ['rec','記一筆帳','#DDF0EC',['打上項目和金額，再按「記下」。','分類會自動選好。不對就按一下換掉，下次會記得。','要記薪水，先按右上角的「支出」，換成「收入」。','記錯了？到「個人」的「明細」按那一筆，就能修改或刪除。']],
  ['scan','掃發票','#FBE4DC',['按輸入框旁邊的相機。','電子發票選「掃發票 QR Code」，一般收據選「用自己的 AI」。','把下面兩個 QR Code 都拍進去。發票壓平、拍近一點。','品項和金額會自動填好，看過沒問題再按「記下」。']],
  ['quick','常用按鈕','#FFF0CC',['按一下常用按鈕，確認金額，再按「記下」。','按「調整按鈕」，可以新增自己常買的東西。','按「排序」，再按住右邊的三條線上下拖。排好按「完成」。']],
- ['stat','看花了多少','#DDEAF7',['「個人」看自己的帳，「共同」看一起記的帳。','按箭頭換月份。按月份可以改看一整年，或自己選日期。','圓餅圖看錢花在哪一類。右上角可以換成長條圖。','按「明細」，看每一筆花了什麼。']],
+ ['stat','看花了多少','#DDEAF7',['「個人」看自己的帳，「共同」看一起記的帳。','按箭頭換月份。按月份可以改看一整年，或自己選日期。','圓餅圖看錢花在哪一類。按右上角的圖示，可以換成直條圖。','按「明細」，看每一筆花了什麼。']],
  ['order','排序','#DDF0EC',['按「設定」，再按上面的「排序」。','先選「個人」或「共同」，兩邊分開排，不會互相影響。','按住右邊的三條線上下拖，放開就存好。|能排的有：上面的分頁、明細的排法、統計裡的順序。','排第一的會標「先顯示」，每次打開就先看到它。']],
  ['share','共同帳本','#E3F0D6',['到「設定」的「共同」，按帳本旁邊的「修改」。','填對方的 Gmail，按「送出邀請」，再把網址傳給他。','他用這個 Gmail 登入，按「加入」，就能一起記。','記帳時打開「加入共同」，選好帳本，大家都看得到這一筆。']],
  ['split','拆帳','#E9E4F6',['到「拆帳」按「新增活動」，填名稱和一起去的人。','誰買了什麼、多少錢，都按「記一筆採買」記進去。','網站會算好誰要給誰。收到錢後，按「確認收到」。','想一起記，就在「邀請朋友」產生代碼。朋友輸入後，你按「同意」。']],
