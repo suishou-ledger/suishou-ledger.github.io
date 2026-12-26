@@ -567,7 +567,12 @@ function drawSet(){
  theme();
  const cu=noB()?null:curB().id;
  {const f=document.activeElement,k=f?.name==='bkd'?f.dataset.u:null;$('books').innerHTML=books().map(b=>`<div class="bk ${b.id===cu?'on':b.h?'off':''}">${b.h?'<span></span>':`<label class="ck"><input type="checkbox" data-o="${esc(b.id)}" ${b.o===false?'':'checked'} aria-label="${esc(b.n)}，選單出現"></label>`}${seal(b)}<span><b>${esc(b.n)}</b><small>${esc(b.mem.length?['我',...b.mem].join('、'):'只有我')}${b.note||(b.h?'（已封存）':'')}</small></span>${b.h?'<span></span>':`<label class="ck"><input type="radio" name="bkd" data-u="${esc(b.id)}" ${b.id===cu?'checked':''} aria-label="${esc(b.n)}，設為常用預設"></label>`}<button data-e="${esc(b.id)}" aria-label="修改${esc(b.n)}">修改</button></div>`).join('');if(k)[...document.getElementsByName('bkd')].find(x=>x.dataset.u===k)?.focus()}
- $('accR').innerHTML=`<button class="arow" data-s="me"><span class="who">${ava('width:44px;height:44px;border-radius:16px;font-size:19px')}<span><b>${esc(me().n)}</b><br><span class="mu">${esc(cloud.email)}</span></span></span><span>帳號管理</span></button><button class="arow" data-s="gd"><span>操作介紹</span><span>看圖學</span></button><button class="arow" data-s="bin"><span>最近刪除</span><span>${binL().length} 筆</span></button>${cloud.admin()?`<button class="arow" data-s="ad"><span>管理使用者</span><span>${cloud.asks()?cloud.asks()+' 個申請':'查看'}</span></button><button class="arow" data-s="hl"><span>備份和用量</span><span>${hlBad()||'查看'}</span></button>`:''}<a class="arow" href="privacy.html"><span>隱私說明</span><span>查看</span></a><button class="arow" data-s="out"><span>登出</span></button>`;
+ $('accR').innerHTML=(()=>{const R=(k,t,v='',sub='')=>`<button class="arow" data-s="${k}"><span>${t}${sub?`<small>${sub}</small>`:''}</span>${v?`<span>${v}</span>`:''}</button>`,C=(t,h)=>(t?`<h2 class="gt">${t}</h2>`:'')+`<section class="card">${h}</section>`;
+  return C('',`<button class="arow" data-s="prof"><span class="who">${ava('width:44px;height:44px;border-radius:16px;font-size:19px')}<span><b>${esc(me().n)}</b><br><span class="mu">${esc(cloud.email)}</span></span></span><span>更改</span></button>`)
+  +C('我的帳',R('code','救援碼','查看')+R('bak','下載備份','下載','檔案沒有上鎖，請收好')+R('imp','匯入備份','選檔案')+R('bin','最近刪除',binL().length+' 筆'))
+  +C('說明',R('gd','操作介紹','看圖學')+`<a class="arow" href="privacy.html"><span>隱私說明</span><span>查看</span></a>`)
+  +(cloud.admin()?C('管理者',R('ad','管理使用者',cloud.asks()?cloud.asks()+' 個申請':'查看')+R('hl','資料庫備份和用量',hlBad()||'查看')):'')
+  +`<section class="card lo">${R('out','登出')}${R('del','<span style="color:var(--red)">刪除帳號</span>')}</section>`})();
  $('tint').checked=!!set.tint;
  const cs=cats(catK);
  const srt=(l,n)=>{const b=$(l==='cats'?'cSort':'qSort'),o=sorting===l;b.textContent=o?'完成':'排序';b.classList.toggle('go',o);b.hidden=n<2;$(l==='cats'?'cAdd':'qAdd').hidden=o};
@@ -710,10 +715,6 @@ const af=(l,v)=>`<div class="af"><span>${l}</span><div>${v}</div></div>`,DOT='�
 const hero=(h,p)=>`<div class="top ahero"><div class="tiles" aria-hidden="true">${TILE.map(([t,c])=>`<span class="seal" style="background:${COLORS[c]}">${t}</span>`).join('')}</div><h1>${h}</h1><p>${p}</p></div>`;
 const ACC={
  prof:()=>prof(false),
- me:()=>`<div class="top ahero"><div class="who">${ava('')}<span><h1 style="margin:0">${esc(me().n)}</h1><p style="margin:0;overflow-wrap:anywhere">${esc(cloud.email)}</p></span></div></div>
-  <section class="card"><button class="arow" data-s="prof"><span>暱稱和頭像</span><span>更改</span></button><button class="arow" data-s="code"><span>救援碼</span><span>查看</span></button></section>
-  <section class="card"><button class="arow" data-s="bak"><span>下載備份</span><span>下載</span></button><button class="arow" data-s="imp"><span>匯入備份</span><span>選檔案</span></button><p class="mu" style="margin-top:8px">備份檔有個人的帳和自己用的拆帳活動，共同帳本請到那一本裡下載。檔案沒有上鎖，請收好。</p></section>
-  <section class="card" style="margin-bottom:28px"><button class="arow" data-s="out"><span style="font-weight:700">登出</span></button><button class="arow" data-s="del"><span style="color:var(--red)">刪除帳號</span></button></section>`,
  out:()=>hero('要登出嗎？','帳都在雲端，下次用同一個 Google 登入就看得到。')+`<section class="card"><button class="big go" data-s="bye" style="margin-top:0">登出</button><button class="big btn" data-s="me" style="margin-top:10px">先不要</button></section>`};
 async function bakOut(){const o=cloud.file();await dl.save({filename:'隨手記帳備份_'+back(0)+'.json',data:new Blob([JSON.stringify(o)],{type:'application/json'})});$('acc').close();toast('已下載備份')}
 function bakIn(f){
@@ -736,7 +737,7 @@ async function savePro(first){
  first?enter():goAcc('',-1);
 }
 function goAcc(k,d=1){
- if(k==='bye'){$('accB').innerHTML=hero('正在登出…','');return cloud.signOut()}
+ if(k==='me')return $('acc').close();if(k==='bye'){$('accB').innerHTML=hero('正在登出…','');return cloud.signOut()}
  if(k==='ad'){gM=gE=gT='';gU=null;gP='';loadU().catch(e=>gSay(gErr(e),true))}
  if(k==='hl'){gM=gE='';loadH().catch(e=>gSay(gErr(e),true))}
  if(k==='code'){$('acc').close();return cloud.code().then(o=>{if(!o)toast('找不到救援碼')})}
@@ -1177,7 +1178,7 @@ const mb=b=>b<1048576?Math.max(1,Math.round(b/1024))+' KB':(b/1048576).toFixed(b
 /* 需要處理的事：快滿了，或超過 8 天沒有備份 */
 const hlBad=()=>!hl?'':hl.db/hl.max>=.8?'空間快滿了':!hl.last||agoD(hl.last)>8?'備份停了':'';
 const loadH=async()=>{hl=await cloud.health();hlT=Date.now();gDraw();if(tab==='set')drawSet();drawShare()};
-ACC.hl=()=>{const h=hl,p=h?h.db/h.max*100:0;return xHead('備份和用量','只有你看得到。')+(!h?'<section class="card"><p class="mu">讀取中…</p></section>':
+ACC.hl=()=>{const h=hl,p=h?h.db/h.max*100:0;return xHead('資料庫備份和用量','只有你看得到。')+(!h?'<section class="card"><p class="mu">讀取中…</p></section>':
  `<section class="card"><div class="sh"><h2>資料庫空間</h2><span class="mu">免費 ${mb(h.max)}</span></div><div class="um ${p>=80?'hi':''}" aria-hidden="true"><i style="width:${Math.min(100,p).toFixed(1)}%"></i></div><p>用了 ${mb(h.db)}，約 ${p<1?'不到 1':Math.round(p)}%。目前 ${h.users} 人使用。</p><p class="mu" style="margin-top:6px">${p>=80?'快滿了。先請大家清掉不用的帳本和活動，或告訴 Claude 幫你處理。':'用到 80% 時，「設定」會出現紅點提醒你。'}流量只能在 Supabase 後台看。</p></section>
  <section class="card"><div class="sh"><h2>備份</h2></div><p>${h.last?`上次備份：${(z=>`${dl8(iso(z))} ${p2(z.getHours())}:${p2(z.getMinutes())}`)(new Date(h.last))}`:'還沒有備份。'}</p><p class="mu" style="margin-top:6px">每週日 03:23 自動備份，留最近 4 份。內容和平常一樣是上鎖的，你也看不到別人的帳。</p><button type="button" class="big btn" data-g="h-run" style="margin-top:12px">現在備份一次</button>${h.list.length?'<button type="button" class="big btn" data-g="h-get" style="margin-top:10px">下載最新一份到這台裝置</button><p class="mu" style="margin-top:10px">自動備份放在同一個資料庫裡。偶爾下載一份，整個資料庫出問題時才救得回來。</p>':''}</section>
  <section class="card" style="margin-bottom:28px">${h.list.map(b=>xRow(dl8(iso(new Date(b.at))),`<span>${mb(b.bytes)}</span>`,(b.auto?'自動備份':'自己備份的')+'，'+money(b.n)+' 筆資料')).join('')||'<p class="mu">備份會列在這裡。</p>'}<p class="mu" style="margin-top:8px">要救回資料時，告訴 Claude 要用哪一天的備份。</p></section>`)};
@@ -1204,7 +1205,7 @@ async function onK(b){
 const gGo2=k=>{gM=gE=gAsk=gT=spA='';goAcc(k)};
 setInterval(()=>{if(setOK&&cloud.admin()&&cloud.ready()&&!document.hidden&&Date.now()-hlT>6*36e5){hlT=Date.now();loadH().catch(e=>console.error(e))}},4000);
 /* 操作介紹：手繪圖，左右滑。圖由 guide/draw.mjs 產生 */
-const GV='a2edc6a1',GD=[
+const GV='b5593d22',GD=[
  ['rec','記一筆帳','#DDF0EC',['打上項目和金額，再按「記下」。','分類會自動選好。不對就按一下換掉，下次會記得。','要記薪水，先按右上角的「支出」，換成「收入」。','記錯了？到「個人」的「明細」按那一筆，就能修改或刪除。']],
  ['scan','掃發票','#FBE4DC',['按輸入框旁邊的相機。','電子發票選「掃發票 QR Code」，一般收據選「用自己的 AI」。','把下面兩個 QR Code 都拍進去。發票壓平、拍近一點。','品項和金額會自動填好，看過沒問題再按「記下」。']],
  ['quick','常用按鈕','#FFF0CC',['按一下常用按鈕，確認金額，再按「記下」。','按「調整按鈕」，可以新增自己常買的東西。','按「排序」，再按住右邊的三條線上下拖。排好按「完成」。']],
@@ -1212,8 +1213,8 @@ const GV='a2edc6a1',GD=[
  ['share','共同帳本','#E3F0D6',['到「設定」的「共同」，按帳本旁邊的「修改」。','填對方的 Gmail，按「送出邀請」，再把網址傳給他。','他用這個 Gmail 登入，按「加入」，就能一起記。','記帳時打開「加入共同」，選好帳本，大家都看得到這一筆。']],
  ['split','拆帳','#E9E4F6',['到「拆帳」按「新增活動」，填名稱和一起去的人。','誰買了什麼、多少錢，都按「記一筆採買」記進去。','網站會算好誰要給誰。收到錢後，按「確認收到」。','想一起記，就在「邀請朋友」產生代碼。朋友輸入後，你按「同意」。']],
  ['home','加到手機主畫面','#DCEEF2',['iPhone：用 Safari 打開網站，按「分享」。|沒看到的話，先按右下角的「⋯」。','往下滑，選「加入主畫面」，再按「加入」。','Android：用 Chrome 打開，按右上角三個點，選「加到主畫面」。|有些手機寫「新增至主畫面」，再選「安裝」。','以後按這個圖示打開，就像一般的 App。']],
- ['safe','備份和救援碼','#FFF0CC',['救援碼是備用鑰匙，抄下來收好，不要傳給別人。','在「設定」的「帳號管理」，可以再看救援碼，也能下載備份。','刪錯了？到「設定」的「最近刪除」，7 天內都能救回。']],
- ['admin','管理者','#F8DFEB',['有人申請時會跳出來問你。是認識的人就按「同意」，一次就好。','每個月到「設定」的「備份和用量」，下載一份到電腦。'],1]];
+ ['safe','備份和救援碼','#FFF0CC',['救援碼是備用鑰匙，抄下來收好，不要傳給別人。','按「設定」，就能再看救援碼，也能下載備份。','刪錯了？到「設定」的「最近刪除」，7 天內都能救回。']],
+ ['admin','管理者','#F8DFEB',['有人申請時會跳出來問你。是認識的人就按「同意」，一次就好。','每個月到「設定」的「資料庫備份和用量」，下載一份到電腦。'],1]];
 let gdT='rec',gdI=0;
 const gdL=()=>GD.filter(t=>!t[4]||cloud.admin()),gdP=n=>`guide/${n}.svg?v=${GV}`;
 ACC.gd=()=>`<div class="top ahero sm"><h1>操作介紹</h1><p>想學哪一個，就按哪一格。</p></div><div class="gdg">${gdL().map(([k,t,c])=>`<button type="button" data-g="g-${k}" style="background:${c}"><img src="${gdP('c-'+k)}" alt="" width="148" height="100"><b>${t}</b></button>`).join('')}</div>`;
