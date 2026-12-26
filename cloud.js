@@ -406,7 +406,7 @@ async function boot(){
  window.cloud={...sh.api,byeDone:async()=>{try{sessionStorage.setItem('ledger-bye','1')}catch{}await leave()},go,push,email:me.email,name:me.name,signOut:leave,file:()=>backup(db,me.uid),restore:async o=>{const r=await restore(db,me.uid,o);await sh.api.tidy().catch(()=>{});return r},
   code:async()=>{const c=db.all().get(b+'recovery')?.code;if(!c)return false;document.body.classList.add('locked');G.hidden=false;await showCode(c,false);G.hidden=true;G.innerHTML='';document.body.classList.remove('locked');return true}};
  navigator.storage?.persist?.().catch(()=>{});
- await script('app.js?v=a08df445f8');G.hidden=true;G.innerHTML='';document.body.classList.remove('locked');
+ await script('app.js?v=930e12e9ce');G.hidden=true;G.innerHTML='';document.body.classList.remove('locked');
 }
 boot().catch(e=>{console.error(e);if(isNet(e))return offline();oops('沒有連上帳本，請確認網路後再試一次。',undefined,`${e?.message||e}${e?.code?' '+e.code:''}${e?.why?' '+(/"(?:reason|status)":"(\w+)"/.exec(e.why)?.[1]||''):''}`)});
 })();
