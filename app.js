@@ -518,7 +518,7 @@ function drawHist(){
  for(const c of cs)for(const id in c.by){if(c.by[id]<=0)delete c.by[id];else{c.t+=c.by[id];tt[id]=(tt[id]||0)+c.by[id]}}
  const ids=Object.keys(tt).sort((x,y)=>tt[y]-tt[x]),mx=Math.max(1,...cs.map(c=>c.t)),n=cs.length,sig=[h.u,a,b,n].join();
  if(sig!==hSig||hSel===null||hSel>=n){hSel=n-1}
- $('hAmt').textContent=h.amt?'改看比例':'改看金額';
+ for(const b of $('hAmt').children)b.setAttribute('aria-pressed',!!b.dataset.a===!!h.amt);
  document.querySelectorAll('#hU button').forEach(q=>q.setAttribute('aria-pressed',q.dataset.u===h.u));
  $('hRT').textContent=(h.u==='c'?`每 ${h.n} ${h.nu==='w'?'週':'天'}，`:'')+span(...hRange(h));
  const box=Math.max(200,$('hS').clientWidth-32),st=Math.max(h.u==='d'?44:50,Math.min(84,box/n)),W=Math.max(box,st*n),w=Math.min(36,st-14),H=170,T=22,B=T+H,x0=(W-st*n)/2;
@@ -818,7 +818,7 @@ const step=n=>{per=shift(per,n);filt=null;lim=150;drawOver()};
 on('mPrev','click',()=>step(-1));on('mNext','click',()=>step(1));
 const goP=(p,f=null)=>{pane=p;filt=f;lim=150;drawOver();if($('tabs').getBoundingClientRect().top<0)$('tabs').scrollIntoView()};
 on('pie','click',e=>{const c=e.target.dataset?.c;if(c)goP('d',c)});
-on('hAmt','click',()=>{const h=hist();h.amt=!h.amt;drawHist();saveHist()});on('hR','click',()=>askHist());
+on('hAmt','click',e=>{const b=e.target.closest('button'),h=hist();if(!b||!!b.dataset.a===!!h.amt)return;h.amt=!h.amt;drawHist();saveHist()});on('hR','click',()=>askHist());
 on('hU','click',e=>{const b=pickB(e,'button');if(!b)return;const h=hist();h.u=b.dataset.u;hSel=null;drawHist();saveHist();if(h.u==='c')askHist()});
 on('hG','click',e=>{const i=e.target.dataset?.i;if(i){hSel=+i;drawHist()}});
 on('hD','click',e=>{const b=pickB(e,'[data-s]');if(b){hSel+=+b.dataset.s;drawHist();const x=$('hG').querySelector(`[data-i="${hSel}"]`).getBoundingClientRect(),o=$('hS').getBoundingClientRect();if(x.left<o.left)$('hS').scrollLeft-=o.left-x.left+20;if(x.right>o.right)$('hS').scrollLeft+=x.right-o.right+20}});
