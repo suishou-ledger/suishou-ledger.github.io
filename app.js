@@ -940,22 +940,18 @@ ACC.lg=()=>{const x=gBook();let d='';return xHead('變更紀錄',esc(x?.n||'')+'
 ACC.iv=()=>{const l=cloud.inv();return`<div class="top ahero"><div class="tiles" aria-hidden="true">${TILE.map(([t,c])=>`<span class="seal" style="background:${COLORS[c]}">${t}</span>`).join('')}</div><h1>${l.length?'你收到邀請':'沒有新的邀請'}</h1><p>${l.length?'加入後，就能一起記。':'有人邀請你時，會出現在這裡。'}</p></div>`+(gE?`<p class="gm bad" role="alert">${esc(gE)}</p>`:'')+l.map(i=>`<section class="card"><div class="who" style="gap:12px;margin-bottom:8px"><span class="seal" style="width:48px;height:48px;background:${COLORS[i.meta?.c??3]}">${esc(i.kind==='split'?'拆':i.meta?.s||'共')}</span><span class="g1"><b>${esc(i.meta?.n||(i.kind==='split'?'拆帳活動':'共同帳本'))}</b><small>${esc(i.from)} 邀請你${i.kind==='split'?'一起拆帳':'一起記帳'}</small></span></div><p class="mu">加入後，看得到這${i.kind==='split'?'場活動全部的採買':'本帳全部的紀錄'}。你的個人帳不會被其他人看到。</p><button type="button" class="big go" style="margin-top:12px" data-g="yes" data-i="${esc(i.gid)}">加入</button><button type="button" class="big btn" style="margin-top:10px" data-g="nope" data-i="${esc(i.gid)}">不要加入</button></section>`).join('')};
 ACC.ad=()=>xHead('管理使用者','你決定誰能登入。你看不到別人的帳。')+(!gU?'<section class="card"><p class="mu">讀取中…</p></section>':
  `${gU.asks.some(a=>!a.no)?`<section class="card"><div class="sh"><h2>等你同意</h2></div>${gU.asks.filter(a=>!a.no).map(a=>`<div class="ask2"><b>${esc(a.email)}</b><small class="mu">${a.by&&a.by!==a.email?esc(a.by)+' 想邀請他':'他自己申請的'}</small><span><button type="button" class="btn" data-g="uno" data-e="${esc(a.email)}">拒絕</button><button type="button" class="btn go" data-g="uon" data-e="${esc(a.email)}">同意</button></span></div>`).join('')}</section>`:''}
- ${pushH()}
  <section class="card"><div class="sh"><h2>可以登入的人</h2><span class="mu">${gU.users.filter(u=>!u.off).length} 人</span></div>${gU.users.map(u=>xRow(esc(u.email),u.admin?'<span>管理者</span>':xBtn((u.off?'uon':'uoff')+'" data-e="'+esc(u.email),u.off?'恢復':'停用',u.off?'':'del'),u.off?'已停用，帳還留著':u.in?'用過了':'還沒登入過')).join('')}</section>
- <section class="card" style="margin-bottom:28px"><div class="af" style="margin-top:0"><label for="gI" class="mu">直接開通一個 Gmail</label><input id="gI" type="email" inputmode="email" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="200" value="${esc(gT)}"></div><button type="button" class="big go" data-g="uadd" style="margin-top:12px">開通</button><p class="mu" style="margin-top:10px">同意一次就好，之後他用同一個 Google 帳號都能登入。</p></section>`);
+ <section class="card"><div class="af" style="margin-top:0"><label for="gI" class="mu">直接開通一個 Gmail</label><input id="gI" type="email" inputmode="email" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="200" value="${esc(gT)}"></div><button type="button" class="big go" data-g="uadd" style="margin-top:12px">開通</button><p class="mu" style="margin-top:10px">同意一次就好，之後他用同一個 Google 帳號都能登入。</p></section>
+ ${pushH()}`);
 const MY=['bk','lg','iv','ad'],gTop=()=>$('acc').open&&MY.includes(accS[accS.length-1])?accS[accS.length-1]:null;
 const gDraw=()=>{const t=gTop();if(!t)return;const a=document.activeElement?.id==='gI',y=$('acc').scrollTop;if($('gI'))gT=$('gI').value;$('accB').innerHTML=ACC[t]();$('acc').scrollTop=y;if(a&&$('gI')){$('gI').focus();const v=$('gI').value;$('gI').value='';$('gI').value=v}};
 const gSay=(m,bad)=>{gM=bad?'':m;gE=bad?m:'';gDraw();$('acc').scrollTop=0},gGo=k=>{gM=gE=gAsk=gT=spA='';if(!$('acc').open)accS=[];goAcc(k)};
 const gErr=e=>e?.code==='denied'?'只有建立者可以這樣做，或這本帳已經不在了。':e?.code==='closed'?'這本帳已經封存或刪除，不能再改。':e?.code==='quota_exceeded'?'數量到上限了。':'沒有完成，請確認網路後再試一次。';
 const openBk=x=>{gB=x.id;gGo('bk')};
-let gP='';const loadU=async()=>{gU=await cloud.users();gDraw();if(!gP)cloud.push.state().then(s=>{gP=s;gDraw()}).catch(()=>{gP='err';gDraw()})};
-const pushH=()=>`<section class="card"><div class="sh"><h2>有人申請時通知我</h2></div>${{'':'<p class="mu">讀取中…</p>',
- on:`<p>這台裝置已開啟通知，網站沒開也收得到。</p><div class="srt" style="margin-top:12px"><button type="button" class="btn" data-g="ptest">傳一則測試</button><button type="button" class="btn" data-g="poff">關閉通知</button></div>`,
- off:`<p class="mu">網站沒開也會跳通知。每台裝置要各開一次。</p><button type="button" class="big go" data-g="pon" style="margin-top:12px">開啟通知</button>`,
- home:'<p>iPhone 要先把網站加到主畫面：按 Safari 的「分享」，選「加入主畫面」。再從主畫面的圖示打開，回到這裡就能開啟通知。</p>',
- denied:'<p>這台裝置之前選了「不允許」通知。請到手機的「設定、通知、隨手記帳」打開，再回來這一頁。電腦請從瀏覽器的網站設定打開。</p>',
- none:'<p>這個瀏覽器不支援通知。請改用手機主畫面的圖示，或用 Chrome 打開。</p>',
- err:'<p class="mu">現在讀不到通知設定，請確認網路後再打開這一頁。</p>'}[gP]||''}</section>`;
+let gP='';const loadU=async()=>{gPn='';gPe=false;gU=await cloud.users();gDraw();if(!gP)cloud.push.state().then(s=>{gP=s;gDraw()}).catch(()=>{gP='err';gDraw()})};
+/* 通知不常用，縮成最下面一行；不能開的時候才多一句說明 */
+let gPn='',gPe=false;const pushH=()=>{const on=gP==='on',sw=on||gP==='off',t=gPn||{'':'讀取中…',on:'這台裝置已開啟',off:'開啟後，網站沒開也收得到',home:'iPhone 要先加到主畫面，再從那個圖示打開才能開',denied:'手機擋住了。請到手機「設定」的「通知」，找隨手記帳打開',none:'這個瀏覽器不支援，請改用主畫面的圖示或 Chrome',err:'讀不到，請確認網路後再打開這一頁'}[gP]||'';
+ return`<section class="card pshr" style="margin-bottom:28px"><span class="g1">有人申請時通知我<small role="status"${gPe?' style="color:var(--red)"':''}>${t}</small></span>${on?xBtn('ptest','測試'):''}${sw?`<button type="button" class="swi psw" role="switch" aria-checked="${on}" aria-label="有人申請時通知我" data-g="${on?'poff':'pon'}"><i></i></button>`:''}</section>`};
 const csvOf=async(l,n)=>{const q=v=>{v=String(v??'');if(/^[=+\-@\t]/.test(v)&&isNaN(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'},s='\ufeff'+[['日期','時間','收支','項目','品項','分類','金額','記的人','備註'],...[...l].sort((a,b)=>a.d===b.d?a.at-b.at:a.d<b.d?-1:1).flatMap(e=>(e.it||[{n:'',c:e.c,a:e.a}]).map(x=>[e.d,e.t,e.k==='in'?'收入':'支出',e.n,x.n,cat(x.c).n,x.a,e.who,x.m||'']))].map(r=>r.map(q).join(',')).join('\r\n');await dl.save({filename:n.replace(/[\\/:*?"<>|]/g,'')+'_'+back(0)+'.csv',data:new Blob([s],{type:'text/csv'})})};
 /* 改名、圖示、比例 */
 function nameBook(x,own){let co=x.c;
@@ -993,9 +989,10 @@ async function onG(b){
  if(g==='csv')return go(async()=>{const l=cloud.list(gB);if(!l.length)return gSay('裡面還沒有帳。',true);await csvOf(l,x.n);gSay(`已下載 ${l.length} 筆。`)});
  if(g==='adopt')return go(async()=>{const id=await cloud.adopt(cloud.list(gB),{n:x.n,s:x.s,c:x.c});gB=id;gSay('已存成你自己的新帳本。')});
  if(g==='yes'||g==='nope')return go(async()=>{const sp=cloud.inv().find(q=>q.gid===D.i)?.kind==='split';await cloud.answer(D.i,g==='yes');if(sp&&g==='yes'){$('acc').close();evM();return openSplit(D.i)}const z=cloud.info(D.i);if(g==='yes'){gB=D.i;accS=[];gGo('bk');gSay(z?.ok?'加入了，現在記共同的帳會記到這一本。':'已加入，正在等鑰匙。')}else if(cloud.inv().length)gDraw();else $('acc').close()});
- if(g==='pon')return go(async()=>{try{gP=await cloud.push.on()}catch(e){console.error(e);return gSay('沒有開成功，請再試一次。如果一直不行，換個瀏覽器試試。',true)}gSay(gP==='on'?'已開啟，等一下會收到一則測試通知。':'還沒有允許通知。',gP!=='on')});
- if(g==='poff')return go(async()=>{gP=await cloud.push.off();gSay('這台裝置不會再收到通知。')});
- if(g==='ptest')return go(async()=>{await cloud.push.test();gSay('已送出，等幾秒就會跳出來。')});
+ const pn=(m,bad=false)=>{gPn=m;gPe=bad;gDraw()};
+ if(g==='pon')return go(async()=>{pn('開啟中…');try{gP=await cloud.push.on()}catch(e){console.error(e);return pn('沒有開成功，請再試一次',true)}pn(gP==='on'?'已開啟，等一下會收到一則測試':gP==='denied'?'':'還沒有允許通知',gP!=='on'&&gP!=='denied')});
+ if(g==='poff')return go(async()=>{try{gP=await cloud.push.off()}catch(e){console.error(e);return pn('沒有關成功，請再試一次',true)}pn('這台裝置不會再收到通知')});
+ if(g==='ptest')return go(async()=>{try{await cloud.push.test()}catch(e){console.error(e);return pn('沒有送出，請確認網路後再試',true)}pn('已送出，等幾秒就會跳出來')});
  if(g==='uon'||g==='uoff'||g==='uno'||g==='uadd'){const mail=(g==='uadd'?$('gI').value:D.e).trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail))return gSay('先填完整的 Gmail，例如 abc@gmail.com。',true);
   const run=async()=>{await cloud.user(mail,{uon:'on',uadd:'on',uoff:'off',uno:'no'}[g]);if(g==='uadd'){$('gI').value='';gT=''}await loadU()},say=()=>gSay({uon:`${mail} 可以登入了。`,uadd:`${mail} 可以登入了，請把網址傳給他。`,uoff:`已停用 ${mail}。`,uno:`已拒絕 ${mail}。`}[g]);
   return g==='uoff'?sure('停用這個人',`${esc(mail)} 會馬上不能使用網站。他的帳不會刪除，恢復後還在。`,'停用',run,say):go(async()=>{await run();say()})}
