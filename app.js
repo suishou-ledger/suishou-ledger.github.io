@@ -454,7 +454,7 @@ function drawOver(){
  if(filt&&!by[filt])filt=null;
  const bs=Object.entries(by).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]),ps=bs.reduce((s,x)=>s+x[1],0),C=2*Math.PI*74,pct=v=>{const p=v/ps*100;return p<1?'<1%':Math.round(p)+'%'};
  let at=0;
- const ch=chart||set.chart||'p';$('pie').style.display=$('chB').style.display=bs.length?'':'none';
+ const ch=chOf();$('pie').style.display=$('chB').style.display=bs.length?'':'none';
  $('pie').setAttribute('class',ch);$('pie').setAttribute('viewBox',ch==='b'?'0 0 320 236':'0 0 260 236');
  for(const b of $('chB').children)b.setAttribute('aria-pressed',b.dataset.c===ch);
  $('pie').innerHTML=ch==='b'?barsSvg(bs):bs.map(([id,v])=>{const f=v/ps,c=cat(id),L=Math.max(1,f*C-(bs.length>1?2:0)),mid=(at+f/2)*2*Math.PI-Math.PI/2,g=`<g opacity="${filt&&filt!==id?.25:1}"><circle data-c="${esc(id)}" cx="130" cy="118" r="74" fill="none" stroke="${DEEP[c.c]||DEEP[7]}" stroke-width="34" stroke-dasharray="${L} ${C-L}" stroke-dashoffset="${-at*C}" transform="rotate(-90 130 118)"><title>${esc(c.n)} ${money(v)} 元，${pct(v)}</title></circle>${f>=.04?`<text x="${130+106*Math.cos(mid)}" y="${118+106*Math.sin(mid)+6}" text-anchor="middle" font-size="16" font-weight="700">${esc(c.s)}</text>`:''}</g>`;at+=f;return g}).join('')+(bs.length?`<text x="130" y="112" text-anchor="middle" font-size="14">${esc(filt?cat(filt).n:'合計')}</text><text x="130" y="136" text-anchor="middle" font-size="${money(filt?by[filt]:ps).length>8?16:21}" font-weight="700">${money(filt?by[filt]:ps)}</text>`:'');
@@ -511,7 +511,7 @@ const sd=d=>+d.slice(5,7)+'/'+ +d.slice(8);
 const span=(a,b)=>{const y=back(0).slice(0,4),f=d=>(d.slice(0,4)===y?'':d.slice(0,4)+'/')+sd(d);return a===b?f(a):f(a)+' 到 '+(a.slice(0,4)===b.slice(0,4)?sd(b):b.slice(0,4)+'/'+sd(b))};
 const short=v=>v>=1e6?money(Math.round(v/1e4))+'萬':money(Math.round(v));
 function drawHist(){
- const h=hist(),co=tab==='co',vw=vwOf(),cs=cells(h),[a,b]=[cs[0].a,cs[cs.length-1].b],tt={};
+ const h={...hist(),amt:amOf()},co=tab==='co',vw=vwOf(),cs=cells(h),[a,b]=[cs[0].a,cs[cs.length-1].b],tt={};
  cs.forEach(c=>{c.by={};c.t=0});
  let k=0;
  for(const e of inRange(a,b,co).filter(e=>e.k===barK).sort((x,y)=>x.d<y.d?-1:1)){while(e.d>cs[k].b)k++;for(const x of expand(e,vw))cs[k].by[x.c]=(cs[k].by[x.c]||0)+x.a}
@@ -588,7 +588,7 @@ function drawSet(){
 function draw(){drawShare();drawForm();drawTap();drawOver();drawSet()}
 /* 看收入時換淺色系 */
 function theme(){document.documentElement.dataset.k=tab==='main'?shown():tab==='spl'||tab==='bin'?'out':tab==='set'?$('setK').hidden?'out':catK:barK}
-function show(t){tab=t;view=null;pane=t==='me'||t==='co'?ord('t')[0]:'p';sorting=null;setP='a';setQ='own';drawSet();filt=null;lim=150;theme();for(const[i,k]of[['tabMain','main'],['tabMe','me'],['tabCo','co'],['tabSpl','spl'],['tabSet','set']])$(i).setAttribute('aria-current',k===t);$('main').hidden=t!=='main';$('over').hidden=t!=='me'&&t!=='co';$('set').hidden=t!=='set';$('spl').hidden=t!=='spl';$('bin').hidden=t!=='bin';if(t==='bin'){$('tabSet').setAttribute('aria-current',true);drawBin()}if(t==='spl')drawSplit();drawOver();scrollTo(0,0)}
+function show(t){tab=t;view=chart=amtT=null;pane=t==='me'||t==='co'?ord('t')[0]:'p';sorting=null;setP='a';setQ='own';drawSet();filt=null;lim=150;theme();for(const[i,k]of[['tabMain','main'],['tabMe','me'],['tabCo','co'],['tabSpl','spl'],['tabSet','set']])$(i).setAttribute('aria-current',k===t);$('main').hidden=t!=='main';$('over').hidden=t!=='me'&&t!=='co';$('set').hidden=t!=='set';$('spl').hidden=t!=='spl';$('bin').hidden=t!=='bin';if(t==='bin'){$('tabSet').setAttribute('aria-current',true);drawBin()}if(t==='spl')drawSplit();drawOver();scrollTo(0,0)}
 
 /* 修改視窗 */
 function dialog(title,body,acts,ok,okT='儲存',noT='取消',after){
@@ -818,11 +818,11 @@ const step=n=>{per=shift(per,n);filt=null;lim=150;drawOver()};
 on('mPrev','click',()=>step(-1));on('mNext','click',()=>step(1));
 const goP=(p,f=null)=>{pane=p;filt=f;lim=150;drawOver();if($('tabs').getBoundingClientRect().top<0)$('tabs').scrollIntoView()};
 on('pie','click',e=>{const c=e.target.dataset?.c;if(c)goP('d',c)});
-on('hAmt','click',e=>{const b=e.target.closest('button'),h=hist();if(!b||!!b.dataset.a===!!h.amt)return;h.amt=!h.amt;drawHist();saveHist()});on('hR','click',()=>askHist());
+on('hAmt','click',e=>{const b=e.target.closest('button');if(!b||!!b.dataset.a===amOf())return;amtT=!!b.dataset.a;drawHist()});on('hR','click',()=>askHist());
 on('hU','click',e=>{const b=pickB(e,'button');if(!b)return;const h=hist();h.u=b.dataset.u;hSel=null;drawHist();saveHist();if(h.u==='c')askHist()});
 on('hG','click',e=>{const i=e.target.dataset?.i;if(i){hSel=+i;drawHist()}});
 on('hD','click',e=>{const b=pickB(e,'[data-s]');if(b){hSel+=+b.dataset.s;drawHist();const x=$('hG').querySelector(`[data-i="${hSel}"]`).getBoundingClientRect(),o=$('hS').getBoundingClientRect();if(x.left<o.left)$('hS').scrollLeft-=o.left-x.left+20;if(x.right>o.right)$('hS').scrollLeft+=x.right-o.right+20}});
-on('chB','click',e=>{const b=e.target.closest('button');if(!b||b.dataset.c===(chart||set.chart||'p'))return;chart=b.dataset.c;drawOver();if(setOK&&!dead)saveS({chart})});
+on('chB','click',e=>{const b=e.target.closest('button');if(!b||b.dataset.c===chOf())return;chart=b.dataset.c;drawOver()});
 on('tabs','click',e=>{const b=pickB(e,'button');if(b)goP(b.dataset.p)});
 on('tabs','keydown',e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(!d)return;const a=ord('t');goP(a[(a.indexOf(pane)+d+3)%3]);$('tabs').querySelector('[aria-selected=true]').focus()});
 on('focB','click',e=>openRow(e));
@@ -857,6 +857,9 @@ let oW='me';const ordW=()=>tab==='co'?'co':'me';
 /* 還沒調整過的人：明細維持他原本用的那一種在最前面 */
 function ord(k,w=ordW()){const all=ORD[k].map(x=>x[0]),s=set.ord?.[w]?.[k],l=(Array.isArray(s)?s:k==='v'&&set.view?[set.view]:[]).filter((x,i,a)=>all.includes(x)&&a.indexOf(x)===i);return[...l,...all.filter(x=>!l.includes(x))]}
 const vwOf=()=>view||ord('v')[0];
+/* 圖表和歷史統計的預設；臨時換的只在這次有效。沒設定過就用以前最後選的 */
+let amtT=null;const chD=(w=ordW())=>{const v=set.ord?.[w]?.g||set.chart;return v==='b'?'b':'p'},amD=(w=ordW())=>{const v=set.ord?.[w]?.a;return v===undefined||v===null?!!set.hist?.amt:v===1};
+const chOf=()=>chart||chD(),amOf=()=>amtT===null?amD():amtT;
 function applyOrd(){
  const put=(box,els)=>{if(els.some((e,i)=>box.children[i]!==e))box.append(...els)};
  put($('tabs'),ord('t').map(p=>$({p:'tP',d:'tD',f:'tF'}[p])));
@@ -867,9 +870,13 @@ function drawOrd(grip){
  const n=oW==='me'?'個人':'共同';document.querySelectorAll('#oU button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===oW));
  $('oN').textContent=`按住右邊的三條線上下拖。排第一的，是每次打開「${n}」時先看到的畫面。`;
  for(const[l,k]of Object.entries(ORL))$(l).innerHTML=ord(k,oW).map(x=>{const t=ORD[k].find(y=>y[0]===x)[1];return`<div class="it" data-id="${x}"><span>${t}<b class="fs">${k==='s'?'在最上面':'先顯示'}</b></span><span class="ops">${grip(t)}</span></div>`}).join('');
+ if(!$('oG').children.length){$('oG').innerHTML=$('chB').innerHTML;$('oA').innerHTML=$('hAmt').innerHTML}
+ for(const b of $('oG').children)b.setAttribute('aria-pressed',b.dataset.c===chD(oW));for(const b of $('oA').children)b.setAttribute('aria-pressed',!!b.dataset.a===amD(oW));
 }
 const saveOrd=l=>saveS({ord:{[oW]:{[ORL[l]]:[...$(l).children].map(x=>x.dataset.id)}}});
 on('oU','click',e=>{const b=e.target.closest('button');if(b&&!drag){oW=b.dataset.v;drawSet()}});
+on('oG','click',e=>{const b=e.target.closest('button');if(b&&can()&&b.dataset.c!==chD(oW))saveS({ord:{[oW]:{g:b.dataset.c}}})});
+on('oA','click',e=>{const b=e.target.closest('button');if(b&&can()&&!!b.dataset.a!==amD(oW))saveS({ord:{[oW]:{a:b.dataset.a?1:0}}})});
 /* 排序：只有按住拖曳圖案才會移動，放開就存 */
 async function saveOrder(l){
  if(ORL[l])return saveOrd(l);
@@ -1225,12 +1232,12 @@ async function onK(b){
 const gGo2=k=>{gM=gE=gAsk=gT=spA='';goAcc(k)};
 setInterval(()=>{if(setOK&&cloud.admin()&&cloud.ready()&&!document.hidden&&Date.now()-hlT>6*36e5){hlT=Date.now();loadH().catch(e=>console.error(e))}},4000);
 /* 操作介紹：手繪圖，左右滑。圖由 guide/draw.mjs 產生 */
-const GV='d89ae760',GD=[
+const GV='6fb861d5',GD=[
  ['rec','記一筆帳','#DDF0EC',['打上項目和金額，再按「記下」。','分類會自動選好。不對就按一下換掉，下次會記得。','要記薪水，先按右上角的「支出」，換成「收入」。','記錯了？到「個人」的「明細」按那一筆，就能修改或刪除。']],
  ['scan','掃發票','#FBE4DC',['按輸入框旁邊的相機。','電子發票選「掃發票 QR Code」，一般收據選「用自己的 AI」。','把下面兩個 QR Code 都拍進去。發票壓平、拍近一點。','品項和金額會自動填好，看過沒問題再按「記下」。']],
  ['quick','常用按鈕','#FFF0CC',['按一下常用按鈕，確認金額，再按「記下」。','按「調整按鈕」，可以新增自己常買的東西。','按「排序」，再按住右邊的三條線上下拖。排好按「完成」。']],
  ['stat','看花了多少','#DDEAF7',['「個人」看自己的帳，「共同」看一起記的帳。','按箭頭換月份。按月份可以改看一整年，或自己選日期。','圓餅圖看錢花在哪一類。按右上角的圖示，可以換成直條圖。','按「明細」，看每一筆花了什麼。']],
- ['order','排序','#DDF0EC',['按「設定」，再按上面的「排序」。','先選「個人」或「共同」，兩邊分開排，不會互相影響。','按住右邊的三條線上下拖，放開就存好。|能排的有：上面的分頁、明細的排法、統計裡的順序。','排第一的會標「先顯示」，每次打開就先看到它。']],
+ ['order','排序','#DDF0EC',['按「設定」，再按上面的「排序」。','先選「個人」或「共同」，兩邊分開排，不會互相影響。','按住右邊的三條線上下拖，放開就存好。|能排的有：上面的分頁、明細的排法、統計裡的順序。','圖表和歷史統計，按一下圖示就能選預設。深藍色的會先顯示。','排第一的會標「先顯示」，每次打開就先看到它。']],
  ['share','共同帳本','#E3F0D6',['到「設定」的「共同」，按帳本旁邊的「修改」。','填對方的 Gmail，按「送出邀請」，再把網址傳給他。','他用這個 Gmail 登入，按「加入」，就能一起記。','記帳時打開「加入共同」，選好帳本，大家都看得到這一筆。']],
  ['split','拆帳','#E9E4F6',['到「拆帳」按「新增活動」，填名稱和一起去的人。','誰買了什麼、多少錢，都按「記一筆採買」記進去。','網站會算好誰要給誰。收到錢後，按「確認收到」。','想一起記，就在「邀請朋友」產生代碼。朋友輸入後，你按「同意」。']],
  ['home','加到手機主畫面','#DCEEF2',['iPhone：用 Safari 打開網站，按「分享」。|沒看到的話，先按右下角的「⋯」。','往下滑，選「加入主畫面」，再按「加入」。','Android：用 Chrome 打開，按右上角三個點，選「加到主畫面」。|有些手機寫「新增至主畫面」，再選「安裝」。','以後按這個圖示打開，就像一般的 App。']],
