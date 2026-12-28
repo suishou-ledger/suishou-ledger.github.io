@@ -11,7 +11,7 @@
   ['資料庫每週自動備份一次，留最近 4 份。備份也是上鎖的。','沒有廣告，資料也不會賣給別人。']];
  const $=i=>document.getElementById(i),s=$('gs'),n=P.length;let at=0;
  s.setAttribute('aria-label',`隱私圖解，共 ${n} 張，可以左右滑`);
- P.forEach(([t,sub],i)=>{const f=document.createElement('figure'),m=new Image(320,300),c=document.createElement('figcaption');m.alt='';if(i>1)m.loading='lazy';m.src=`guide/pv-${i+1}.svg?v=3ccb30b2`;c.textContent=t;if(sub){const e=document.createElement('small');e.textContent=sub;c.append(e)}f.append(m,c);s.append(f)});
+ P.forEach(([t,sub],i)=>{const f=document.createElement('figure'),m=new Image(320,300),c=document.createElement('figcaption');m.alt='';if(i>1)m.loading='lazy';m.src=`guide/pv-${i+1}.svg?v=1e8445f5`;c.textContent=t;if(sub){const e=document.createElement('small');e.textContent=sub;c.append(e)}f.append(m,c);s.append(f)});
  const draw=()=>{$('gc').textContent=`${at+1} / ${n}`;$('gp').style.visibility=at?'':'hidden';$('gx').textContent=at<n-1?'下一張':'看文字'};
  const go=i=>s.scrollTo({left:i*s.clientWidth,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
  const show=pic=>{$('pic').hidden=!pic;$('txt').hidden=pic;$('bP').setAttribute('aria-pressed',pic);$('bT').setAttribute('aria-pressed',!pic);if(pic)s.scrollLeft=at*s.clientWidth};
