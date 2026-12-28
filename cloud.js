@@ -187,8 +187,12 @@ function shared({uid,email,nick},db,b){
  const cleanM=m=>({n:str(m?.n,12)||'共同帳本',s:str(m?.s,12)||'共',c:Number.isInteger(m?.c)?m.c:3}),cleanN=m=>({n:str(m?.n,12)||'成員',c:Number.isInteger(m?.c)?m.c:3});
  /* 別人寫進來的內容一律先檢查格式，不合的不顯示 */
  const num=x=>typeof x==='number'&&isFinite(x);
- const cleanE=d=>{if(!isO(d)||!/^\d{4}-\d\d-\d\d$/.test(d.d)||!num(d.a))return null;
+ const wire=d=>{if(d.k!=='fund')return d;const{d:on,k,n,c,my,t,...r}=d;return{y:'f',on,...r}};
+ const cleanE=d=>{if(isO(d)&&d.y==='f')d={...d,d:d.on,k:'fund'};if(!isO(d)||!/^\d{4}-\d\d-\d\d$/.test(d.d)||!num(d.a))return null;
   const o={d:d.d,t:/^\d\d:\d\d$/.test(d.t)?d.t:'',n:str(d.n,60),a:d.a,c:str(d.c,40),k:d.k==='in'?'in':'out',my:num(d.my)?d.my:null,at:num(d.at)?d.at:0};
+  /* 共同基金：存入的一筆，或是由基金付的帳 */
+  if(d.k==='fund'){if(!(d.a>0&&d.a<1e10))return null;Object.assign(o,{k:'fund',n:'存入共同基金',c:'',my:0});if(/^[0-9a-f-]{36}$/i.test(d.w||''))o.w=d.w;else if(typeof d.wn==='string'&&d.wn)o.wn=str(d.wn,12);if(typeof d.bn==='string'&&d.bn)o.bn=str(d.bn,12);return o}
+  if(d.f===1){o.f=1;o.my=0}
   if(typeof d.iv==='string')o.iv=str(d.iv,20);if(typeof d.bn==='string'&&d.bn)o.bn=str(d.bn,12);
   if(Array.isArray(d.it)){const it=d.it.slice(0,300).filter(x=>isO(x)&&num(x.a)).map(x=>({n:str(x.n,60),a:x.a,c:str(x.c,40),...(x.m?{m:str(x.m,60)}:{})}));if(it.length)o.it=it}return o};
 
@@ -229,19 +233,19 @@ function shared({uid,email,nick},db,b){
 
  /* ---- 給 app.js 看的帳本清單 ---- */
  const nameOf=(o,u)=>o.names.get(u)||cleanN();
- function fresh(){const gp=set().gp||{};live=[...G.values()].map(o=>({id:o.id,g:true,...(o.meta||{n:'共同帳本',s:'共',c:3}),mem:o.mem.filter(m=>m.u!==uid&&!m.left).map(m=>nameOf(o,m.u).n),p:gp[o.id]?.p??100,o:gp[o.id]?.o,h:!!(o.arch||o.gone||!o.K),own:o.owner===uid,note:!o.K?'（等鑰匙）':o.gone?'（已刪除，7 天內能救回）':o.arch?'（已封存）':''}))}
+ function fresh(){const gp=set().gp||{};live=[...G.values()].map(o=>({id:o.id,g:true,...(o.meta||{n:'共同帳本',s:'共',c:3}),mem:o.mem.filter(m=>m.u!==uid&&!m.left).map(m=>nameOf(o,m.u).n),p:gp[o.id]?.p??100,pf:!!gp[o.id]?.f,o:gp[o.id]?.o,h:!!(o.arch||o.gone||!o.K),own:o.owner===uid,note:!o.K?'（等鑰匙）':o.gone?'（已刪除，7 天內能救回）':o.arch?'（已封存）':''}))}
  const alias=id=>set().moved?.[id]||id;
 
  /* ---- 帳：把共同帳本的帳混進每個月，存的時候再分回去 ---- */
  const P=b+'ledger/months/';
- const show=(o,id,x)=>({...x.d,sh:true,b:o.id,by:x.u,...(x.u!==uid?{ot:true,my:0}:{}),...(o.owner===uid?{ow:true}:{}),...(o.arch?{lk:true}:{})});
+ const show=(o,id,x)=>({...x.d,...(x.d.w?{wn:nameOf(o,x.d.w).n}:{}),sh:true,b:o.id,by:x.u,...(x.u!==uid?{ot:true,my:0}:{}),...(o.owner===uid?{ow:true}:{}),...(o.arch?{lk:true}:{})});
  function months(){const M=new Map;for(const[p,d]of db.all())if(p.startsWith(P))M.set(p.slice(P.length),{e:{...d.e},x:{...d.x}});
   for(const o of G.values()){if(!o.K||o.gone)continue;for(const[id,x]of o.E){if(!x.d)continue;const m=x.d.d.slice(0,7),t=M.get(m)||M.set(m,{e:{},x:{}}).get(m);if(!x.del){t.e[id]=show(o,id,x);delete t.x[id]}else if(x.u===uid||o.owner===uid){t.x[id]={...show(o,id,x),del:x.del};if(t.e[id])delete t.e[id]}}}
   return M}
  const strip=v=>{const{sh,b:_,by,ot,ow,lk,del,id,sub,whole,...d}=v;return d};
  async function gput(o,ops){
   const L=[...ops];for(let at=0;at<L.length;at+=200)for(let n=0;;n++){
-   const rows=[],aft=[];for(const[id,f]of L.slice(at,at+200)){const cur=o.E.get(id),r=f(cur&&!cur.gone?cur:null);if(!r)continue;const d=rowC(o)(r.d);if(!d)throw fail({message:'bad'});rows.push({id,...await seal(o.K,eAad(o.id,id),d),rev:cur?.rev||0,...(r.del?{del:true}:{})});aft.push([id,{d,u:cur&&!cur.gone?cur.u:uid,rev:(cur?.rev||0)+1,del:r.del?cur?.del||Date.now():0}])}
+   const rows=[],aft=[];for(const[id,f]of L.slice(at,at+200)){const cur=o.E.get(id),r=f(cur&&!cur.gone?cur:null);if(!r)continue;const d=rowC(o)(r.d);if(!d)throw fail({message:'bad'});rows.push({id,...await seal(o.K,eAad(o.id,id),wire(d)),rev:cur?.rev||0,...(r.del?{del:true}:{})});aft.push([id,{d,u:cur&&!cur.gone?cur.u:uid,rev:(cur?.rev||0)+1,del:r.del?cur?.del||Date.now():0}])}
    if(!rows.length)break;
    try{await rpc('put',{p_gid:o.id,p_rows:rows})}catch(e){if(e.code!=='stale'||n>5)throw e;await pull(o);continue}
    for(const[id,x]of aft)o.E.set(id,x);break}
@@ -256,7 +260,7 @@ function shared({uid,email,nick},db,b){
    if(v){
     const to=v.sh===undefined?at:v.sh&&v.b?G.get(alias(v.b))||null:null;
     if(to&&to.K){const from=has('e')||has('x');
-     put(to,id,cur=>{const d=merge(cur?cur.d:from?strip(from):{},strip(v));if(cur&&cur.u!==uid)d.my=cur.d.my;if(num(d.my)&&d.my>d.a)d.my=null;return{d}});
+     put(to,id,cur=>{const d=merge(cur?cur.d:from?strip(from):{},strip(v));if(cur&&cur.u!==uid){d.my=cur.d.my;d.f=cur.d.f}if(num(d.my)&&d.my>d.a)d.my=null;return{d}});
      if(has('e'))mine('e',id,null);if(has('x'))mine('x',id,null);if(at&&at!==to)rm(at,id)}
     else{const{by,ot,ow,lk,...c}=v;mine('e',id,at?{...strip(show(at,id,at.E.get(id))),...c}:c);if(id in x&&has('x'))mine('x',id,null);if(at)rm(at,id)}
    }else if(w){if(at){if(at.E.get(id).d.d.slice(0,7)===m)put(at,id,cur=>cur&&{d:cur.d,del:true})}else{mine('e',id,null);const{by,ot,ow,lk,...c}=w;mine('x',id,c)}}
@@ -273,7 +277,7 @@ function shared({uid,email,nick},db,b){
 
  /* ---- 給 app.js 的三個入口 ---- */
  const on=f=>{subs.add(f);const u=db.on(f);queueMicrotask(f);return()=>{subs.delete(f);u()}},S1=(id,d)=>({id,exists:true,data:()=>structuredClone(d),metadata:{fromCache:false}});
- const setW=async d=>{if(d.books){const gp={};for(const x of d.books)if(x.g)gp[x.id]={p:x.p,...(x.o===undefined?{}:{o:x.o})};d={...d,books:d.books.filter(x=>!x.g).map(({note,...x})=>x),gp}}await db.write(b+'settings',d,false);fresh();tell();if(d.me)resync().catch(()=>{})};
+ const setW=async d=>{if(d.books){const gp={};for(const x of d.books)if(x.g)gp[x.id]={p:x.p,f:x.pf?1:null,...(x.o===undefined?{}:{o:x.o})};d={...d,books:d.books.filter(x=>!x.g).map(({note,...x})=>x),gp}}await db.write(b+'settings',d,false);fresh();tell();if(d.me)resync().catch(()=>{})};
  const settings={get:async()=>S1('settings',set()),set:setW,update:setW,onSnapshot:f=>{let l;return on(()=>{const d=set(),q=JSON.stringify(d)+sig;if(q!==l){l=q;fresh();f(S1('settings',d))}})}};
  const col={doc:m=>({get:async()=>S1(m,{}),set:d=>write(m,d),update:d=>write(m,d)}),onSnapshot:f=>{let l;return on(()=>{const M=[...months()].sort((a,z)=>a[0]<z[0]?-1:1),q=JSON.stringify(M);if(q!==l){l=q;f({docs:M.map(([m,d])=>S1(m,d)),metadata:{fromCache:false}})}})}};
 
@@ -282,7 +286,7 @@ function shared({uid,email,nick},db,b){
  async function make(meta){const id=crypto.randomUUID(),raw=rnd(32),K=await keysOf(raw),m=await seal(K,mAad(id,'meta'),cleanM(meta)),n=await seal(K,mAad(id,uid),cleanN(nick()));
   await rpc('new',{p_gid:id,p_iv:m.iv,p_ct:m.ct,p_k:await lock(raw,myPub,id,uid),p_miv:n.iv,p_mct:n.ct});return id}
  const act=async(n,a)=>{const r=await rpc(n,a);await resync().catch(()=>{});return r};
- const listOf=(o)=>[...o.E].filter(([,x])=>x.d&&!x.del).map(([id,x])=>({...x.d,by:x.u,who:x.d.bn||nameOf(o,x.u).n,mine:x.u===uid}));
+ const listOf=(o)=>[...o.E].filter(([,x])=>x.d&&!x.del).map(([id,x])=>({...x.d,...(x.d.w?{wn:nameOf(o,x.d.w).n}:{}),by:x.u,who:x.d.bn||nameOf(o,x.u).n,mine:x.u===uid}));
  /* ---- 拆帳：給 app.js 的樣子和「只有自己用」的活動一樣，自己的編號換成 me ---- */
  const SE=b+'split/events/',mine=()=>db.peek(b+'split/mine')||{},seatOf=(o,u)=>o.mem.find(m=>m.u===u&&!m.left)?.seat||'';
  const xget=gid=>{const o=X.get(gid);if(!o)throw Object.assign(new Error('denied'),{code:'denied'});return o};
@@ -322,7 +326,7 @@ function shared({uid,email,nick},db,b){
   books:()=>live,alias,uid,inv:()=>inv,copies:()=>copies,admin:()=>admin,asks:()=>asks,ready:()=>ready,
   who:(gid,u)=>{const o=G.get(gid);return o?nameOf(o,u).n:'成員'},many:gid=>(G.get(gid)?.mem.length||0)>1,
   info:gid=>{const o=G.get(gid);return o&&{id:gid,meta:o.meta,own:o.owner===uid,ok:!!o.K,arch:o.arch,gone:o.gone,inv:o.inv,mem:o.mem.filter(m=>!m.left).map(m=>({u:m.u,...nameOf(o,m.u),me:m.u===uid,own:m.u===o.owner,email:m.email||'',at:m.at,key:m.key}))}},
-  upgrade:async(x,rest)=>{const id=await make(x),s=set();await db.write(b+'settings',{books:rest.filter(q=>!q.g).map(({note,...q})=>q),moved:{[x.id]:id},gp:{[id]:{p:x.p,o:x.o!==false}},...((s.book||'home')===x.id?{book:id}:{})},false);await resync();await tidy();return id},
+  upgrade:async(x,rest)=>{const id=await make(x),s=set();await db.write(b+'settings',{books:rest.filter(q=>!q.g).map(({note,...q})=>q),moved:{[x.id]:id},gp:{[id]:{p:x.p,o:x.o!==false,...(x.pf?{f:1}:{})}},...((s.book||'home')===x.id?{book:id}:{})},false);await resync();await tidy();return id},
   invite:async(gid,mail,ask)=>{const o=get(gid),r=await rpc('invite',{p_gid:gid,p_email:mail,p_ask:!!ask});if(r.s==='ok'&&r.pub)await rpc('invite_key',{p_gid:gid,p_email:mail,p_k:await lock(await open(o.k,gid),r.pub,gid,r.uid)});await resync().catch(()=>{});return r.s},
   uninvite:(gid,mail)=>act('uninvite',{p_gid:gid,p_email:mail}),
   answer:async(gid,yes)=>{const sp=inv.find(i=>i.gid===gid)?.kind==='split';await act('answer',{p_gid:gid,p_yes:yes});if(yes&&!sp){const own=[...db.all()].some(([p,d])=>p.startsWith(P)&&Object.values(d.e||{}).some(v=>v?.sh));await setW({book:gid,...(!set().books&&!own?{books:[]}:{})})}},
@@ -332,10 +336,10 @@ function shared({uid,email,nick},db,b){
    return Promise.all(l.map(async r=>({at:Date.parse(r.at),kind:r.kind,by:nameOf(o,r.actor).n,who:r.who?nameOf(o,r.who).n:'',now:await un(r,'iv','ct'),old:await un(r,'oiv','oct')})))},
   list:gid=>listOf(get(gid)),
   copy:async gid=>{const c=copies.find(x=>x.gid===gid),K=await keysOf(await open(c.k,gid)),d=await rpc('copy',{p_gid:gid}),N=new Map,out=[];for(const m of d.m)if(m.ct)try{N.set(m.u,cleanN(await unseal(K,mAad(gid,m.u),m)).n)}catch{}
-   for(const e of d.e)try{const x=cleanE(await unseal(K,eAad(gid,e.id),e));if(x)out.push({...x,by:e.u,who:x.bn||N.get(e.u)||'成員',mine:e.u===uid})}catch{}return out},
+   for(const e of d.e)try{const x=cleanE(await unseal(K,eAad(gid,e.id),e));if(x)out.push({...x,...(x.w?{wn:N.get(x.w)||'成員'}:{}),by:e.u,who:x.bn||N.get(e.u)||'成員',mine:e.u===uid})}catch{}return out},
   copyDrop:gid=>act('copy_drop',{p_gid:gid}),
   /* 存成新的帳本：別人記的保留名字，不算進自己的支出 */
-  adopt:async(l,meta)=>{const id=await make(meta);await resync();const o=get(id);await gput(o,new Map(l.map(({by,who,mine,...d})=>['c'+hex(rnd(10)),()=>({d:mine?d:{...d,my:0,bn:who}})])));tell();return id},
+  adopt:async(l,meta)=>{const id=await make(meta);await resync();const o=get(id);await gput(o,new Map(l.map(({by,who,mine,w,...d})=>['c'+hex(rnd(10)),()=>({d:mine?d:{...d,my:0,bn:who,...(d.k==='fund'?{wn:d.wn||who}:{})}})])));tell();return id},
   health:()=>rpc('health'),backup:()=>rpc('backup'),bye:go=>rpc('bye',{p_go:go}),
   backupGet:async(id,say)=>{const out=[];for(let at=0;;){const l=await rpc('backup_get',{p_bid:id,p_after:at});if(!l.length)return out;out.push(...l.map(x=>[x.t,x.r]));at=l[l.length-1].i;say?.(out.length)}},
   users:()=>rpc('users'),user:async(m,to)=>{await rpc('user',{p_email:m,p_to:to});await resync().catch(()=>{})},
@@ -406,7 +410,7 @@ async function boot(){
  window.cloud={...sh.api,byeDone:async()=>{try{sessionStorage.setItem('ledger-bye','1')}catch{}await leave()},go,push,email:me.email,name:me.name,signOut:leave,file:()=>backup(db,me.uid),restore:async o=>{const r=await restore(db,me.uid,o);await sh.api.tidy().catch(()=>{});return r},
   code:async()=>{const c=db.all().get(b+'recovery')?.code;if(!c)return false;document.body.classList.add('locked');G.hidden=false;await showCode(c,false);G.hidden=true;G.innerHTML='';document.body.classList.remove('locked');return true}};
  navigator.storage?.persist?.().catch(()=>{});
- await script('app.js?v=930e12e9ce');G.hidden=true;G.innerHTML='';document.body.classList.remove('locked');
+ await script('app.js?v=2521830ccd');G.hidden=true;G.innerHTML='';document.body.classList.remove('locked');
 }
 boot().catch(e=>{console.error(e);if(isNet(e))return offline();oops('沒有連上帳本，請確認網路後再試一次。',undefined,`${e?.message||e}${e?.code?' '+e.code:''}${e?.why?' '+(/"(?:reason|status)":"(\w+)"/.exec(e.why)?.[1]||''):''}`)});
 })();

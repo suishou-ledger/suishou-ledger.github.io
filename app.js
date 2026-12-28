@@ -44,7 +44,9 @@ const seal=c=>`<span class="seal" style="background:${COLORS[c.c]||COLORS[7]}" a
 const inMonth=m=>Object.entries(months[m]||{}).filter(x=>x[1]).map(([id,e])=>({...e,id}));
 const all=()=>Object.keys(months).flatMap(inMonth);
 /* 共同的帳只取自己出的部分；收據的品項照比例分 */
-const paid=e=>e.sh&&typeof e.my==='number'?e.my:e.a;
+const FD='共同基金',defV=b=>b.pf?FD:b.p+'%';
+const readP=t=>{t=String(t).trim();if(t===FD)return{p:100,pf:true};const p=num(t.replace(/[%％]/,''));return p===null||p<0||p>100?null:{p,pf:false}},pF=(t,b)=>`<div class="lb">${t}${cmb(defV(b)).replace('id="fmy"','id="fp"')}</div>`;
+const paid=e=>e.sh&&e.f?0:e.sh&&typeof e.my==='number'?e.my:e.a;
 function mine(e){
  const m=paid(e);if(!e.sh||m===e.a)return e;const q=m/e.a,x={...e,a:m,whole:e.a};
  if(e.it){let left=m;x.it=e.it.map((i,n)=>{const a=n===e.it.length-1?Math.round(left*100)/100:Math.round(i.a*q*100)/100;left-=a;return{...i,a}})}
@@ -216,7 +218,7 @@ function review(ds,i){
  const x=ds[i];if(!x)return;
  const next=()=>setTimeout(()=>review(ds,i+1),0),t=(x.ti||'照片讀到的內容')+(ds.length>1?`（第 ${i+1} 筆，共 ${ds.length} 筆）`:'');
  editor(t,x,'記下',[],async f=>{
-  const td=back(0),now=new Date(),id=uid(),e={d:f.d,t:f.d===td?p2(now.getHours())+':'+p2(now.getMinutes()):'',n:f.n,a:f.a,c:f.c,k:f.k,sh:f.sh,b:f.b,my:f.my,at:Date.now(),...(f.it?{it:f.it.map(({i,...q})=>q)}:{}),...(x.iv?{iv:x.iv}:{})};
+  const td=back(0),now=new Date(),id=uid(),e={d:f.d,t:f.d===td?p2(now.getHours())+':'+p2(now.getMinutes()):'',n:f.n,a:f.a,c:f.c,k:f.k,sh:f.sh,b:f.b,my:f.my,...(f.f?{f:1}:{}),at:Date.now(),...(f.it?{it:f.it.map(({i,...q})=>q)}:{}),...(x.iv?{iv:x.iv}:{})};
   await putE(f.d.slice(0,7),{[id]:e});await teach(x,f);if(x.sid&&f.n&&f.n!==set.shops?.[x.sid]&&(f.it||f.n!==x.n))await saveS({shops:{[x.sid]:f.n}});
   toast(`記下 ${f.n||cat(f.c).n} ${money(f.a)} 元`,ds.length===1?[['復原',()=>putE(f.d.slice(0,7),{[id]:null}).then(()=>toast('已復原')).catch(z=>toast(failMsg(z)))]]:[]);
  },next,x.w.join(''));
@@ -359,7 +361,7 @@ function guesses(k){
   if(sc<.6)continue;
   const n={};es.slice(0,5).forEach(e=>n[e.a]=(n[e.a]||0)+1);
   const a=es.slice(0,5).reduce((b,e)=>n[e.a]>n[b]?e.a:b,es[0].a);
-  out.push({n:es[0].n,a,c:es[0].c,k:es[0].k,sh:!!es[0].sh,b:es[0].sh?book(es[0].b).id:null,my:es[0].a===a?es[0].my:null,sc,why:why+(es[0].sh&&!noB()?'，'+book(es[0].b).n:'')});
+  out.push({n:es[0].n,a,c:es[0].c,k:es[0].k,sh:!!es[0].sh,b:es[0].sh?book(es[0].b).id:null,my:es[0].f?0:es[0].a===a?es[0].my:null,f:es[0].f?1:null,sc,why:why+(es[0].sh&&!noB()?'，'+book(es[0].b).n:'')});
  }
  return out.sort((a,b)=>b.sc-a.sc).slice(0,3);
 }
@@ -386,7 +388,7 @@ const saveS=async p=>{try{await putS(p);return true}catch(e){toast(failMsg(e));r
 async function record(items){
  if(!can())return false;
  const now=new Date(),td=iso(now),by={},made=[];
- for(const y of items){const x=noB()||y.sh&&!openB().some(b=>b.id===cloud.alias(y.b||curB().id))?{...y,sh:false}:y,d=x.d||td,id=uid(),e={d,t:d===td?p2(now.getHours())+':'+p2(now.getMinutes()):'',n:x.n,a:x.a,c:x.c,k:x.k,sh:!!x.sh,b:x.sh?x.b||curB().id:null,my:x.sh&&typeof x.my==='number'?x.my:null,at:Date.now()};(by[d.slice(0,7)]??={})[id]=e;made.push({...e,id})}
+ for(const y of items){const x=noB()||y.sh&&!openB().some(b=>b.id===cloud.alias(y.b||curB().id))?{...y,sh:false}:y,d=x.d||td,id=uid(),e={d,t:d===td?p2(now.getHours())+':'+p2(now.getMinutes()):'',n:x.n,a:x.a,c:x.c,k:x.k,sh:!!x.sh,b:x.sh?x.b||curB().id:null,my:x.sh&&x.f?0:x.sh&&typeof x.my==='number'?x.my:null,...(x.sh&&x.f?{f:1}:{}),at:Date.now()};(by[d.slice(0,7)]??={})[id]=e;made.push({...e,id})}
  try{for(const m in by)await putE(m,by[m])}catch(e){toast(failMsg(e));return false}
  const o=made[0],undo=async()=>{try{for(const m in by)await putE(m,Object.fromEntries(Object.keys(by[m]).map(i=>[i,null])));toast('已復原')}catch(e){toast(failMsg(e))}};
  toast(made.length>1?`記下 ${made.length} 筆，共 ${money(made.reduce((s,e)=>s+e.a,0))} 元`:`記下 ${o.n||cat(o.c).n} ${money(o.a)} 元${o.d===td?'':'（'+dl8(o.d)+'）'}${o.sh?'，已加入'+book(o.b).n:''}`,
@@ -441,14 +443,14 @@ const byNew=(a,b)=>a.d===b.d?b.at-a.at:a.d<b.d?1:-1;
 const inPer=(p,co)=>inRange(...range(p),co);
 const inRange=(a,b,co)=>{return all().filter(e=>e.d>=a&&e.d<=b&&(co?e.sh&&book(e.b).id===(bkW||curB().id):!e.sh||incl)).map(e=>co?e:mine(e)).filter(e=>e.a>0)};
 const sumK=(es,k)=>Math.round(es.filter(e=>e.k===k).reduce((s,e)=>s+e.a,0)*100)/100;
-const rowH=(e,sub)=>{const c=cat(e.c);return`<button class="row" data-id="${esc(e.id)}">${seal(c)}<span>${esc(e.n||c.n)}<small>${e.sh?`<span class="st">${esc(book(e.b).n)}</span>`:''}${e.sh&&(e.bn||e.by&&cloud.many(e.b))?`<span class="wb">${esc(whoN(e))} 記的</span>`:''}${sub}${e.whole?`　整筆 ${money(e.whole)}，我出 ${money(paid(e))}`:e.sh&&!e.ot&&!e.bn&&tab==='co'&&paid(e)!==e.a?`　我出 ${money(paid(e))}`:''}</small></span><span class="amt">${money(e.a)}</span></button>`};
+const rowH=(e,sub)=>{const c=cat(e.c);return`<button class="row" data-id="${esc(e.id)}">${seal(c)}<span>${esc(e.n||c.n)}<small>${e.sh?`<span class="st">${esc(book(e.b).n)}</span>`:''}${e.sh&&(e.bn||e.by&&cloud.many(e.b))?`<span class="wb">${esc(whoN(e))} 記的</span>`:''}${sub}${e.f?'　共同基金付':e.whole?`　整筆 ${money(e.whole)}，我出 ${money(paid(e))}`:e.sh&&!e.ot&&!e.bn&&tab==='co'&&paid(e)!==e.a?`　我出 ${money(paid(e))}`:''}</small></span><span class="amt">${money(e.a)}</span></button>`};
 function drawOver(){
  const co=tab==='co',w=barK==='out'?'支出':'收入',es=inPer(per,co),o=sumK(es,'out'),n=sumK(es,'in'),tot=barK==='out'?o:n,ks=es.filter(e=>e.k===barK),td=back(0),[from,to]=range(per),now=from<=td&&td<=to;
  $('ovT').textContent=co?book(bkW||curB().id).n:(incl?'個人加共同':'個人')+w;$('bkC').hidden=$('bkV').hidden=!co||books().length<2;if(co){const v=bkW||curB().id;$('bkV').innerHTML=books().map(b=>`<option value="${esc(b.id)}" ${b.id===v?'selected':''}>${esc(b.n)}</option>`).join('')}$('ovK').textContent=w;$('ovK').dataset.k=barK;$('ovK').setAttribute('aria-label',`目前看${w}，按一下改看${barK==='out'?'收入':'支出'}`);
  {const y=td.slice(0,4),t=per.t==='y'?perName(per):perName(per).replace(y+' 年 ','').replaceAll(y+'/','');$('mNameT').textContent=t;$('mName').setAttribute('aria-label',perName(per)+'，按一下選日期')}$('mNext').disabled=to>=td;
  $('inc').hidden=co;$('inc').setAttribute('aria-checked',incl);
  $('sOut').textContent=money(tot);$('sOut').className=money(tot).length>9?'sm':'';
- $('sSub').textContent=co?`我出 ${money(Math.round(ks.reduce((s,e)=>s+paid(e),0)*100)/100)}`:barK==='out'?n?`收入 ${money(n)}，${n>=o?'還剩':'超出'} ${money(Math.abs(n-o))}`:'':`支出 ${money(o)}，${n>=o?'還剩':'超出'} ${money(Math.abs(n-o))}`;
+ $('sSub').textContent=co?`我出 ${money(Math.round(ks.reduce((s,e)=>s+paid(e),0)*100)/100)}`+(q=>q?`，共同基金${barK==='out'?'付':'收'} ${money(q)}`:'')(r2(ks.reduce((s,e)=>s+(e.f?e.a:0),0))):barK==='out'?n?`收入 ${money(n)}，${n>=o?'還剩':'超出'} ${money(Math.abs(n-o))}`:'':`支出 ${money(o)}，${n>=o?'還剩':'超出'} ${money(Math.abs(n-o))}`;
  /* 圓餅圖 */
  const vw=vwOf(),vs=ks.flatMap(e=>expand(e,vw)),by={};vs.forEach(e=>by[e.c]=(by[e.c]||0)+e.a);
  if(filt&&!by[filt])filt=null;
@@ -467,7 +469,7 @@ function drawOver(){
   $('focB').innerHTML=`<div class="kv"><span>和${nm}比</span><b>${pv?df?(df>0?'多 ':'少 ')+money(Math.abs(df))+' 元':'一樣':'還沒有資料可比'}</b></div><div class="kv"><span>平均一天</span><b>${money(Math.round(cur/n0))} 元</b></div><div class="kv" style="padding-bottom:0"><span>${barK==='out'?'花最多':'最大筆'}的 ${Math.min(3,ks.length)} 筆</span></div>`+[...ks].sort((a,b)=>b.a-a.a).slice(0,3).map(e=>rowH(e,dl8(e.d))).join('');
  }
  /* 明細 */
- applyOrd();
+ applyOrd();drawFund();
  document.querySelectorAll('#view button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===vw));
  for(const[t,p]of[['tP','pP'],['tF','pF'],['tD','pD']]){const o=$(t).dataset.p===pane;$(t).setAttribute('aria-selected',o);$(t).tabIndex=o?0:-1;$(p).hidden=!o}
  if(pane==='p')drawHist();
@@ -604,14 +606,14 @@ const copts=(k,cur)=>cats(k).filter(c=>!c.h||c.id===cur).map(c=>`<option value="
 const itemF=x=>`<label>收支<select id="fk"><option value="out" ${x.k==='out'?'selected':''}>支出</option><option value="in" ${x.k==='in'?'selected':''}>收入</option></select></label><label>項目<input id="fn" maxlength="60" value="${esc(x.n)}"></label><label>金額（元）<input id="fa" inputmode="decimal" value="${esc(x.a||'')}"></label><label>分類<select id="fc">${copts(x.k,x.c)}</select></label>`;
 /* 我出多少：可填金額或比例；100% 存成 null，代表全部 */
 const PCT=[25,50,75],part=(a,p)=>p>=100?a:Math.round(a*p/100);
-const myShow=x=>{if(x.fresh||!x.sh)return book(x.b||curB().id).p+'%';if(typeof x.my!=='number'||x.my===x.a)return'100%';const p=PCT.find(p=>part(x.a,p)===x.my);return p?p+'%':String(x.my)};
-const cmb=v=>`<span class="cmb"><input id="fmy" inputmode="decimal" autocomplete="off" aria-label="我出多少，可以填金額或比例" value="${esc(v)}"><button type="button" class="eq"></button><span class="cs"><select aria-label="選比例"><option>25%</option><option>50%</option><option>75%</option><option>100%</option></select><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></span>`;
+const myShow=x=>{if(x.fresh||!x.sh)return defV(book(x.b||curB().id));if(x.f)return FD;if(typeof x.my!=='number'||x.my===x.a)return'100%';const p=PCT.find(p=>part(x.a,p)===x.my);return p?p+'%':String(x.my)};
+const cmb=v=>`<span class="cmb"><input id="fmy" inputmode="decimal" autocomplete="off" aria-label="我出多少，可以填金額或比例，或選共同基金" value="${esc(v)}"><button type="button" class="eq"></button><span class="cs"><select aria-label="選比例"><option>25%</option><option>50%</option><option>75%</option><option>100%</option><option>共同基金</option></select><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></span>`;
 const shF=(x,my=true,cu=x.sh&&(x.b!==undefined||!x.fresh)?book(x.b).id:x.b||curB().id)=>`<label class="tog" ${noB()&&(x.fresh||!x.sh||!my)?'hidden':''}><span>加入共同</span><input type="checkbox" role="switch" id="fsh" ${x.sh&&!(x.fresh&&noB())?'checked':''}></label>`+(my?`<div class="lb" id="fmyL" ${x.sh&&!(x.fresh&&noB())?'':'hidden'}><div ${optB(cu).length<2?'hidden':''}>記到<span class="cmb bsel"><select id="fbk" aria-label="記到哪一本共同帳本">${bopts(cu)}</select><svg class="chv" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span><span style="display:block;height:10px"></span></div>我出多少${cmb(myShow(x))}</div>`:'');
 function readMy(on,t,a){
- t=(t||'').trim().replace('％','%');if(!on||!t)return{my:null};
+ t=(t||'').trim().replace('％','%');if(!on||!t)return{my:null,f:null};if(t===FD)return{my:0,f:1};
  const pc=t.endsWith('%'),v=num(pc?t.slice(0,-1):t);
  if(v===null||v<0||v>(pc?100:a))return{my:null,bad:pc?'「我出多少」的比例要在 0% 到 100% 之間。':`「我出多少」要在 0 到 ${money(a)} 元之間。`};
- const m=pc?part(a,v):v;return{my:m===a?null:m};
+ const m=pc?part(a,v):v;return{my:m===a?null:m,f:null};
 }
 /* 欄位旁邊：比例換算成金額；打了 100 以內的數字時，可以一鍵改成比例 */
 function eqOf(inp,a){
@@ -698,15 +700,15 @@ function editCat(x){
 /* 共同帳本：新增、修改 */
 function editBook(x){
  const o=x||{n:'',s:'',c:3,mem:[],p:100};let co=o.c;const used=x?all().filter(e=>e.sh&&book(e.b).id===x.id).length:0;
- dialog(x?'修改共同帳本':'新增共同帳本',`<label>名稱<input id="fn" maxlength="12" value="${esc(o.n)}"></label><label>預設我出多少（%）<input id="fp" inputmode="numeric" value="${o.p}"></label><label>圖示（一個字或一個表情符號）<input id="fs" maxlength="12" value="${esc(o.s)}"></label><label style="margin-bottom:2px">顏色</label><div class="sw">${COLORS.map((c,i)=>`<button type="button" data-n="${i}" style="background:${c}" aria-label="顏色 ${i+1}" aria-pressed="${i===co}"></button>`).join('')}</div>`,
+ dialog(x?'修改共同帳本':'新增共同帳本',`<label>名稱<input id="fn" maxlength="12" value="${esc(o.n)}"></label>${pF('預設我出多少',o)}<label>圖示（一個字或一個表情符號）<input id="fs" maxlength="12" value="${esc(o.s)}"></label><label style="margin-bottom:2px">顏色</label><div class="sw">${COLORS.map((c,i)=>`<button type="button" data-n="${i}" style="background:${c}" aria-label="顏色 ${i+1}" aria-pressed="${i===co}"></button>`).join('')}</div>`,
   !x?[]:[[x.h?'取消封存':used?'封存':'刪除',async()=>{
    if(x.h){await putS({books:books().map(b=>b.id===x.id?{...b,h:false}:b)});return}
    if(openB().length<2)return'至少要留一本共同帳本。';if(!noB()&&curB().id===x.id)return'這本正在使用中，先切換到別本。';
    await putS({books:used?books().map(b=>b.id===x.id?{...b,h:true}:b):books().filter(b=>b.id!==x.id)});if(bkW===x.id)bkW=null;
    toast(used?`已封存，裡面 ${used} 筆帳都還在`:'已刪除');
   },x.h?'':'del']],
-  async()=>{const n=$('fn').value.trim(),p=num($('fp').value.replace(/[%％]/,''));if(!n)return'先填帳本名稱。';if(p===null||p<0||p>100)return'預設我出多少，要在 0 到 100 之間。';
-   const ch=$('fs').value.trim()||n,s=globalThis.Intl?.Segmenter?[...new Intl.Segmenter().segment(ch)][0].segment:[...ch][0],f={n,s,c:co,p};
+  async()=>{const n=$('fn').value.trim(),P=readP($('fp').value);if(!n)return'先填帳本名稱。';if(!P)return'預設我出多少：填 0 到 100 的比例，或選「共同基金」。';const{p,pf}=P;
+   const ch=$('fs').value.trim()||n,s=globalThis.Intl?.Segmenter?[...new Intl.Segmenter().segment(ch)][0].segment:[...ch][0],f={n,s,c:co,p,pf};
    await putS({books:x?books().map(b=>b.id===x.id?{...b,...f}:b):[...books(),{id:uid(),...f}]})});
  $('dB').querySelector('.sw').onclick=e=>{const b=e.target.closest('button');if(!b)return;co=+b.dataset.n;$('dB').querySelectorAll('.sw button').forEach(q=>q.setAttribute('aria-pressed',q===b))};
 }
@@ -775,11 +777,11 @@ function openSplit(id=null){evI=id;show('spl')}
 const on=(id,ev,f)=>$(id).addEventListener(ev,f),pickB=(e,s)=>e.target.closest(s);
 on('tabMain','click',()=>show('main'));on('tabMe','click',()=>show('me'));on('tabCo','click',()=>show('co'));on('tabSet','click',()=>show('set'));on('quickEdit','click',()=>{const k=shown();show('set');catK=quickK=k;goSet('q')});
 on('kind','click',()=>{kind=$('kind').dataset.k==='out'?'in':'out';kindT=true;chosen=null;drawForm()});
-on('shB','click',()=>{share=!share;if(share)$('my').value=formB().p+'%';drawForm()});
-on('bk','change',()=>{bkF=$('bk').value;$('my').value=formB().p+'%';drawForm()});
+on('shB','click',()=>{share=!share;if(share)$('my').value=defV(formB());drawForm()});
+on('bk','change',()=>{bkF=$('bk').value;$('my').value=defV(formB());drawForm()});
 on('bkV','change',()=>{bkW=$('bkV').value;filt=null;lim=150;hSel=null;drawOver()});
 on('inc','click',()=>{incl=!incl;filt=null;drawOver()});on('ovK','click',()=>{barK=barK==='out'?'in':'out';filt=null;lim=150;theme();drawOver()});on('mName','click',askPer);
-$('dB').addEventListener('change',e=>{if(e.target.id==='fsh'&&$('fmyL'))$('fmyL').hidden=!e.target.checked;if(e.target.id==='fbk'||e.target.id==='fsh'&&e.target.checked&&$('fbk'))$('fmy').value=book($('fbk').value).p+'%';dlgEq()});
+$('dB').addEventListener('change',e=>{if(e.target.id==='fsh'&&$('fmyL'))$('fmyL').hidden=!e.target.checked;if(e.target.id==='fbk'||e.target.id==='fsh'&&e.target.checked&&$('fbk'))$('fmy').value=defV(book($('fbk').value));dlgEq()});
 $('dB').addEventListener('input',dlgEq);$('dB').addEventListener('click',()=>setTimeout(dlgEq,0));
 const isMy=e=>e.target.id==='my'||e.target.id==='fmy',reEq=()=>{eqOf($('my'),(p=>p.length===1?p[0].a:0)(parse($('txt').value)));dlgEq()};
 document.addEventListener('focusin',e=>{if(isMy(e)){e.target.select();reEq()}});document.addEventListener('focusout',e=>{if(isMy(e))setTimeout(reEq,150)});on('my','input',reEq);
@@ -799,19 +801,19 @@ on('form','submit',async e=>{e.preventDefault();if(busy)return;
  const raw=$('txt').value,it=parse(raw);
  if(!it.length||it.some(x=>!x.a)){toast(it.length?'還少金額，例如「早餐 60」':'先輸入項目和金額，例如「早餐 60」');$('txt').focus();return}
  const w=$('when').value,d=w==='x'?$('date').value:w==='0'?null:back(+w);if(w==='x'&&!d){toast('請選日期');return}
- const pick=chosen,one=it.length===1,mv=readMy(share,one?$('my').value:formB().p+'%',it[0].a);if(mv.bad){toast(mv.bad);return}
+ const pick=chosen,one=it.length===1,mv=readMy(share,one?$('my').value:defV(formB()),it[0].a);if(mv.bad){toast(mv.bad);return}
  const kn=it.map(x=>kindOf(x.n)),un=it.map((x,i)=>x.n&&!know(x.n,kn[i])?i:-1).filter(i=>i>=0);
  if(one&&!pick&&un.length&&!skip){asking=open=true;drawForm();$('pick').scrollIntoView({block:'nearest'});return}
  if(!one&&un.length&&!skip)return askMany(it,kn,un);
  skip=false;busy=true;$('save').disabled=true;
- const ok=await record(it.map(x=>{const k=kindOf(x.n);return{n:x.n,a:x.a,d:x.d||d,k,sh:share,b:formB().id,my:one?mv.my:share?readMy(true,formB().p+'%',x.a).my:null,c:one&&pick||guessCat(x.n,k)}}));
+ const ok=await record(it.map(x=>{const k=kindOf(x.n);return{n:x.n,a:x.a,d:x.d||d,k,sh:share,b:formB().id,...(({my,f})=>({my,f}))(one?mv:readMy(share,defV(formB()),x.a)),c:one&&pick||guessCat(x.n,k)}}));
  busy=false;$('save').disabled=false;
  if(!ok)return;
  if($('txt').value===raw){$('txt').value='';chosen=null;open=false;share=false;bkF=null;if(kind==='out')kindT=false}
  $('when').value='0';$('date').hidden=true;drawForm();
  if(one&&pick){if(it[0].n)learn(it[0].n,pick)};
 });
-let tapT=0;const tap=x=>{if(!x||Date.now()-tapT<600)return;tapT=Date.now();record([{n:x.n,a:x.a,c:x.c,k:x.k,sh:x.sh,b:x.b,my:x.my}])};
+let tapT=0;const tap=x=>{if(!x||Date.now()-tapT<600)return;tapT=Date.now();record([{n:x.n,a:x.a,c:x.c,k:x.k,sh:x.sh,b:x.b,my:x.my,f:x.f}])};
 on('guess','click',e=>{const b=pickB(e,'button');if(b)tap(gs[b.dataset.i])});
 on('quick','click',e=>{const b=pickB(e,'button'),x=b&&qs(shown())[b.dataset.i];if(x)askQuick(x)});
 const step=n=>{per=shift(per,n);filt=null;lim=150;drawOver()};
@@ -907,7 +909,7 @@ on('rules','click',e=>{const b=pickB(e,'button');if(b&&can())saveS({rules:{[b.da
 on('csv','click',async()=>{
  if(!can())return;const es=all().sort((a,b)=>a.d===b.d?a.at-b.at:a.d<b.d?-1:1);if(!es.length)return toast('還沒有紀錄可以匯出');
  const q=v=>{v=String(v??'');if(/^[=+\-@\t]/.test(v)&&isNaN(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};
- const s='\ufeff'+[['日期','時間','收支','項目','品項','分類','金額','共同帳本','我出','備註'],...es.flatMap(z=>{const m=mine(z);return(z.it||[{n:'',c:z.c,a:z.a}]).map((x,i)=>[z,x,z.sh?m.it?m.it[i].a:m.a:''])}).map(([e,x,my])=>[e.d,e.t,e.k==='in'?'收入':'支出',e.n,x.n,cat(x.c).n,x.a,e.sh?book(e.b).n:'',my,x.m||''])].map(r=>r.map(q).join(',')).join('\r\n');
+ const s='\ufeff'+[['日期','時間','收支','項目','品項','分類','金額','共同帳本','我出','備註'],...es.flatMap(z=>{const m=mine(z);return(z.it||[{n:'',c:z.c,a:z.a}]).map((x,i)=>[z,x,z.k==='fund'?'':z.f?FD:z.sh?m.it?m.it[i].a:m.a:''])}).map(([e,x,my])=>[e.d,e.t,e.k==='fund'?FN:e.k==='in'?'收入':'支出',e.n,x.n,e.k==='fund'?'':cat(x.c).n,x.a,e.sh?book(e.b).n:'',my,x.m||''])].map(r=>r.map(q).join(',')).join('\r\n');
  try{await dl.save({filename:'記帳紀錄_'+back(0)+'.csv',data:new Blob([s],{type:'text/csv'})});toast('已匯出 '+es.length+' 筆')}catch{toast('沒有匯出')}
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){drawTap();drawOver()}});
@@ -948,7 +950,7 @@ ACC.bk=()=>{
  return xHead(esc(x.n),!i.ok?'正在等鑰匙':i.own?'你是建立者':'一起記的帳本')+(i.ok?'':'<section class="card"><p>你已經加入了。等其他成員打開一次隨手記帳，鑰匙就會自動交給你，你不用做任何事。</p></section>')+(!i.ok?`<section class="card">${xRow('離開帳本',xBtn('leave','離開','del'))}</section>`:
  `<section class="card"><div class="sh"><h2>成員</h2><span class="mu">${i.mem.length} 人</span></div>${i.mem.map(m=>`<div class="arow mr">${mSeal(m)}<span class="g1"><b>${esc(m.n)}${m.me?'（我）':''}</b><small>${m.own?'建立者':(m.key?md(Date.parse(m.at))+' 加入':'已加入，等鑰匙')}${i.own&&!m.me&&m.email?`，${esc(m.email)}`:''}</small></span>${i.own&&!m.me?xBtn('kick" data-u="'+esc(m.u),'移除','del'):''}</div>`).join('')}${i.inv.map(v=>`<div class="arow mr"><span class="seal" style="background:var(--bg);border-radius:50%">…</span><span class="g1"><b>${esc(v.email)}</b><small>${stT[v.st]||''}</small></span>${xBtn('uninv" data-e="'+esc(v.email),v.st==='no'?'清掉':'取消')}</div>`).join('')}</section>`+
  (i.own&&!i.arch?`<section class="card"><div class="sh"><h2>邀請成員</h2></div>${gAsk?`<p><b>${esc(gAsk)}</b> 還不能登入這個網站。要請管理者開通嗎？同意後，他登入就會看到你的邀請。</p><button type="button" class="big go" data-g="ask" style="margin-top:12px">申請開通</button><button type="button" class="big btn" data-g="noask" style="margin-top:10px">先不要</button>`:`<div class="af" style="margin-top:0"><label for="gI" class="mu">對方的 Gmail</label><input id="gI" type="email" inputmode="email" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="200" value="${esc(gT)}"></div><button type="button" class="big go" data-g="inv" style="margin-top:12px">送出邀請</button><p class="mu" style="margin-top:10px">不會自動寄信。請把網址傳給對方，他用這個 Gmail 登入就會看到邀請。${x.g?'':'加入的人看得到這本帳裡全部的紀錄。'}</p>`}</section>`:'')+
- `<section class="card">${xRow(i.own?'名稱、圖示和我出的比例':'我出的比例',xBtn('name','修改'))}${x.g&&i.ok?xRow('變更紀錄',xBtn('log','查看'),'誰記了、改了、刪了什麼')+xRow('下載這本帳',xBtn('csv','下載'),'Excel 和 Numbers 都能開'):''}</section>`+
+ `<section class="card">${xRow(i.own?'名稱、圖示和我出的比例':'我出的比例',xBtn('name','修改'))}${(f=>xRow('共同基金',xBtn('fund',f.on?'查看':'開始用'),f.on?(f.left<0?'超支 ':'還剩 ')+money(Math.abs(f.left))+' 元':'大家一起存的錢，記帳時直接從這裡扣'))(fundOf(x.id))}${x.g&&i.ok?xRow('變更紀錄',xBtn('log','查看'),'誰記了、改了、刪了什麼')+xRow('下載這本帳',xBtn('csv','下載'),'Excel 和 Numbers 都能開'):''}</section>`+
  (x.g?`<section class="card" style="margin-bottom:28px">${i.own?`${i.mem.length>1?xRow('轉交建立者',xBtn('own','選成員'),'離開帳本前要先轉交'):''}${xRow(i.arch?'取消封存':'封存',xBtn(i.arch?'open':'arch',i.arch?'取消封存':'封存'),i.arch?'大家又能繼續記':'留著看，但不能再記')}${xRow('刪除帳本',xBtn('gone','刪除','del'),'7 天內可以救回')}`:xRow('離開帳本',xBtn('leave','離開','del'),'你記過的帳會留給其他成員')}</section>`:(n=>`<section class="card" style="margin-bottom:28px">${x.h?xRow('取消封存',xBtn('lopen','取消封存'),'又能繼續記'):n?xRow('封存帳本',xBtn('ldel','封存'),`裡面有 ${n} 筆帳，不能刪除。封存後不會再列出來，帳都還在`):xRow('刪除帳本',xBtn('ldel','刪除','del'),'裡面沒有帳，刪除後不能救回')}</section>`)(usedN(x))));
 };
 on('books','change',async e=>{const u=e.target.dataset.u;if(!u)return;if(!can())return drawSet();bkW=null;bkF=null;
@@ -980,19 +982,19 @@ let gP='';const loadU=async()=>{gPn='';gPe=false;gU=await cloud.users();gDraw();
 /* 通知不常用，縮成最下面一行；不能開的時候才多一句說明 */
 let gPn='',gPe=false;const pushH=()=>{const on=gP==='on',sw=on||gP==='off',t=gPn||{'':'讀取中…',on:'這台裝置已開啟',off:'開啟後，網站沒開也收得到',home:'iPhone 要先加到主畫面，再從那個圖示打開才能開',denied:'手機擋住了。請到手機「設定」的「通知」，找隨手記帳打開',none:'這個瀏覽器不支援，請改用主畫面的圖示或 Chrome',err:'讀不到，請確認網路後再打開這一頁'}[gP]||'';
  return`<section class="card pshr" style="margin-bottom:28px"><span class="g1">有人申請時通知我<small role="status"${gPe?' style="color:var(--red)"':''}>${t}</small></span>${on?xBtn('ptest','測試'):''}${sw?`<button type="button" class="swi psw" role="switch" aria-checked="${on}" aria-label="有人申請時通知我" data-g="${on?'poff':'pon'}"><i></i></button>`:''}</section>`};
-const csvOf=async(l,n)=>{const q=v=>{v=String(v??'');if(/^[=+\-@\t]/.test(v)&&isNaN(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'},s='\ufeff'+[['日期','時間','收支','項目','品項','分類','金額','記的人','備註'],...[...l].sort((a,b)=>a.d===b.d?a.at-b.at:a.d<b.d?-1:1).flatMap(e=>(e.it||[{n:'',c:e.c,a:e.a}]).map(x=>[e.d,e.t,e.k==='in'?'收入':'支出',e.n,x.n,cat(x.c).n,x.a,e.who,x.m||'']))].map(r=>r.map(q).join(',')).join('\r\n');await dl.save({filename:n.replace(/[\\/:*?"<>|]/g,'')+'_'+back(0)+'.csv',data:new Blob([s],{type:'text/csv'})})};
+const csvOf=async(l,n)=>{const q=v=>{v=String(v??'');if(/^[=+\-@\t]/.test(v)&&isNaN(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'},s='\ufeff'+[['日期','時間','收支','項目','品項','分類','金額','記的人','備註'],...[...l].sort((a,b)=>a.d===b.d?a.at-b.at:a.d<b.d?-1:1).flatMap(e=>(e.it||[{n:'',c:e.c,a:e.a}]).map(x=>[e.d,e.t,e.k==='fund'?FN:e.k==='in'?'收入':'支出',e.n,x.n,e.k==='fund'?'':cat(x.c).n,x.a,e.k==='fund'&&e.wn||e.who,[x.m,e.f&&'共同基金付'].filter(Boolean).join('，')]))].map(r=>r.map(q).join(',')).join('\r\n');await dl.save({filename:n.replace(/[\\/:*?"<>|]/g,'')+'_'+back(0)+'.csv',data:new Blob([s],{type:'text/csv'})})};
 /* 改名、圖示、比例 */
 function nameBook(x,own){let co=x.c;
- dialog(own?'修改帳本':'我出的比例',(own?`<label>名稱<input id="fn" maxlength="12" value="${esc(x.n)}"></label>`:'')+`<label>我記帳時，預設我出多少（%）<input id="fp" inputmode="numeric" value="${x.p}"></label>`+(own?`<label>圖示（一個字或一個表情符號）<input id="fs" maxlength="12" value="${esc(x.s)}"></label><label style="margin-bottom:2px">顏色</label><div class="sw">${COLORS.map((c,i)=>`<button type="button" data-n="${i}" style="background:${c}" aria-label="顏色 ${i+1}" aria-pressed="${i===co}"></button>`).join('')}</div>`:''),[],async()=>{
-  const p=num($('fp').value.replace(/[%％]/,''));if(p===null||p<0||p>100)return'比例要在 0 到 100 之間。';
-  if(own){const n=$('fn').value.trim();if(!n)return'先填帳本名稱。';if(!x.g){await putS({books:books().map(b=>b.id===x.id?{...b,n,s:one1($('fs').value.trim()||n),c:co,p}:b)});return void setTimeout(()=>gSay('已儲存。'),0)}try{await cloud.rename(x.id,{n,s:one1($('fs').value.trim()||n),c:co})}catch(e){return gErr(e)}}
-  if(p!==x.p)await putS({books:books().map(b=>b.id===x.id?{...b,p}:b)});setTimeout(()=>gSay('已儲存。'),0)});
+ dialog(own?'修改帳本':'我出的比例',(own?`<label>名稱<input id="fn" maxlength="12" value="${esc(x.n)}"></label>`:'')+`${pF('我記帳時，預設我出多少',x)}`+(own?`<label>圖示（一個字或一個表情符號）<input id="fs" maxlength="12" value="${esc(x.s)}"></label><label style="margin-bottom:2px">顏色</label><div class="sw">${COLORS.map((c,i)=>`<button type="button" data-n="${i}" style="background:${c}" aria-label="顏色 ${i+1}" aria-pressed="${i===co}"></button>`).join('')}</div>`:''),[],async()=>{
+  const P=readP($('fp').value);if(!P)return'填 0 到 100 的比例，或選「共同基金」。';const{p,pf}=P;
+  if(own){const n=$('fn').value.trim();if(!n)return'先填帳本名稱。';if(!x.g){await putS({books:books().map(b=>b.id===x.id?{...b,n,s:one1($('fs').value.trim()||n),c:co,p,pf}:b)});return void setTimeout(()=>gSay('已儲存。'),0)}try{await cloud.rename(x.id,{n,s:one1($('fs').value.trim()||n),c:co})}catch(e){return gErr(e)}}
+  if(p!==x.p||pf!==!!x.pf)await putS({books:books().map(b=>b.id===x.id?{...b,p,pf}:b)});setTimeout(()=>gSay('已儲存。'),0)});
  if(own)$('dB').querySelector('.sw').onclick=e=>{const b=e.target.closest('button');if(!b)return;co=+b.dataset.n;$('dB').querySelectorAll('.sw button').forEach(q=>q.setAttribute('aria-pressed',q===b))};
 }
 const sure=(t,p,okT,f,done)=>dialog(t,`<p>${p}</p>`,[],async()=>{try{await f()}catch(e){return gErr(e)}setTimeout(done,0)},okT,'先不要');
 let gBusy=false;
 async function onG(b){
- if(b.dataset.g.startsWith('s-'))return onS(b);if(b.dataset.g.startsWith('g-'))return onGd(b);if(/^[hd]-/.test(b.dataset.g))return onK(b);
+ if(b.dataset.g.startsWith('fd-'))return onF(b);if(b.dataset.g.startsWith('s-'))return onS(b);if(b.dataset.g.startsWith('g-'))return onGd(b);if(/^[hd]-/.test(b.dataset.g))return onK(b);
  const g=b.dataset.g,D=b.dataset,x=gBook(),i=x?.g?cloud.info(x.id):null;if(!can()||gBusy)return;if(!cloud.ready()){try{await cloud.sync()}catch{return gSay('還沒連上共同帳本，請確認網路後再試一次。',true)}}
  const go=async f=>{gBusy=true;b.disabled=true;try{return await f()}catch(e){gSay(gErr(e),true)}finally{gBusy=false;b.disabled=false}};
  if(g==='inv'||g==='ask'){const mail=(g==='ask'?gAsk:$('gI').value).trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail))return gSay('先填對方完整的 Gmail，例如 abc@gmail.com。',true);
@@ -1013,7 +1015,7 @@ async function onG(b){
   if(openB().length<2)return gSay('至少要留一本共同帳本。不想用的話，回到清單把它的勾取消就好。',true);
   if(!noB()&&curB().id===x.id)return gSay('這本正在使用中。先回到清單，把別本設成「常用預設」，再回來'+(n?'封存':'刪除')+'。',true);
   return sure(n?'封存帳本':'刪除帳本',n?`「${esc(x.n)}」裡的 ${n} 筆帳都會留著，之後可以取消封存。`:`「${esc(x.n)}」裡面沒有帳，刪除後不能救回。`,n?'封存':'刪除',()=>putS({books:n?books().map(b=>b.id===x.id?{...b,h:true}:b):books().filter(b=>b.id!==x.id)}),()=>{if(bkW===x.id)bkW=null;$('acc').close();toast(n?`已封存，裡面 ${n} 筆帳都還在`:'已刪除 '+x.n)})}
- if(g==='log'){gL=null;goAcc('lg');return go(async()=>{gL=await cloud.log(gB);gDraw()})}
+ if(g==='fund')return goAcc('fd');if(g==='log'){gL=null;goAcc('lg');return go(async()=>{gL=await cloud.log(gB);gDraw()})}
  if(g==='csv')return go(async()=>{const l=cloud.list(gB);if(!l.length)return gSay('裡面還沒有帳。',true);await csvOf(l,x.n);gSay(`已下載 ${l.length} 筆。`)});
  if(g==='adopt')return go(async()=>{const id=await cloud.adopt(cloud.list(gB),{n:x.n,s:x.s,c:x.c});gB=id;gSay('已存成你自己的新帳本。')});
  if(g==='yes'||g==='nope')return go(async()=>{const sp=cloud.inv().find(q=>q.gid===D.i)?.kind==='split';await cloud.answer(D.i,g==='yes');if(sp&&g==='yes'){$('acc').close();evM();return openSplit(D.i)}const z=cloud.info(D.i);if(g==='yes'){gB=D.i;accS=[];gGo('bk');gSay(z?.ok?'加入了，現在記共同的帳會記到這一本。':'已加入，正在等鑰匙。')}else if(cloud.inv().length)gDraw();else $('acc').close()});
@@ -1059,7 +1061,7 @@ on('sP-b','click',async e=>{const b=pickB(e,'[data-h]');if(!b||!can())return;con
 cloud.on(()=>{if(!setOK)return;drawShare();gDraw()});
 /* 別人記的帳：一般成員只能看 */
 function seeEntry(e){
- dialog(e.n||cat(e.c).n,`<div class="arow"><span>金額</span><span>${money(e.a)} 元</span></div><div class="arow"><span>日期</span><span>${dl8(e.d)}${e.t?' '+esc(e.t):''}</span></div><div class="arow"><span>分類</span><span>${esc(cat(e.c).n)}</span></div><div class="arow"><span>帳本</span><span>${esc(book(e.b).n)}</span></div><div class="arow"><span>記的人</span><span>${esc(whoN(e))}</span></div>${(e.it||[]).map(q=>`<div class="arow"><span>${esc(q.n)}${q.m?`<br><span class="mu">${esc(q.m)}</span>`:''}</span><span>${money(q.a)}</span></div>`).join('')}<p class="mu" style="margin-top:10px">${e.lk?'這本帳已封存，不能修改。':'只有記這筆的人和建立者可以修改。'}</p>`,[],async()=>{},'知道了');$('dA').querySelector('[data-x]').hidden=true;
+ dialog(e.n||cat(e.c).n,`<div class="arow"><span>金額</span><span>${money(e.a)} 元</span></div><div class="arow"><span>日期</span><span>${dl8(e.d)}${e.t?' '+esc(e.t):''}</span></div><div class="arow"><span>分類</span><span>${esc(cat(e.c).n)}</span></div><div class="arow"><span>帳本</span><span>${esc(book(e.b).n)}</span></div><div class="arow"><span>記的人</span><span>${esc(whoN(e))}</span></div>${e.f?'<div class="arow"><span>付款</span><span>共同基金</span></div>':''}${(e.it||[]).map(q=>`<div class="arow"><span>${esc(q.n)}${q.m?`<br><span class="mu">${esc(q.m)}</span>`:''}</span><span>${money(q.a)}</span></div>`).join('')}<p class="mu" style="margin-top:10px">${e.lk?'這本帳已封存，不能修改。':'只有記這筆的人和建立者可以修改。'}</p>`,[],async()=>{},'知道了');$('dA').querySelector('[data-x]').hidden=true;
 }
 /* 拆帳：自己用的活動存在個人帳；邀請朋友後變成一起記的活動，資料由 cloud.split 處理 */
 let evP={},gS=null,spA='',spN=0;const spSeen=new Set,CODE=/^[2-9A-HJ-NP-Z]{4}$/;let spW=[];
@@ -1231,14 +1233,42 @@ async function onK(b){
 }
 const gGo2=k=>{gM=gE=gAsk=gT=spA='';goAcc(k)};
 setInterval(()=>{if(setOK&&cloud.admin()&&cloud.ready()&&!document.hidden&&Date.now()-hlT>6*36e5){hlT=Date.now();loadH().catch(e=>console.error(e))}},4000);
+/* 共同基金：大家一起存的錢。存入是一筆 k:'fund' 的帳，用基金付的帳會標 f:1、自己出 0 元 */
+const FN='存入共同基金',r2=v=>Math.round(v*100)/100;
+function fundOf(id){let i=0,o=0,r=0;const l=[];for(const e of all()){if(!e.sh||book(e.b).id!==id)continue;if(e.k==='fund'){i+=e.a;l.push(e)}else if(e.f){if(e.k==='in')r+=e.a;else o+=e.a}}
+ return{i:r2(i),o:r2(o),r:r2(r),left:r2(i+r-o),on:!!(l.length||o||r),l:l.sort((a,b)=>a.d===b.d?b.at-a.at:a.d<b.d?1:-1)}}
+const leftT=v=>v<0?`<b class="neg">超支 ${money(-v)}</b>`:`<b>還剩 ${money(v)}</b>`,fWho=e=>e.wn||(e.bn||e.by?whoN(e):me().n);
+/* 「共同」頁上面的一行，用過基金的帳本才會出現 */
+function drawFund(){const g=gTop();if(g==='fd'||g==='bk')gDraw();const co=tab==='co',id=co&&(bkW||curB().id),f=co&&fundOf(id);$('fdC').hidden=!f||!f.on;if(f&&f.on)$('fdC').innerHTML=`<span>共同基金</span>${leftT(f.left)}<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>`}
+on('fdC','click',()=>{gB=bkW||curB().id;gGo('fd')});
+ACC.fd=()=>{
+ const x=gBook();if(!x)return xHead('共同基金','這本帳已經不在你的清單裡。');
+ const f=fundOf(x.id),W=new Map;for(const e of f.l){const n=fWho(e);W.set(n,(W.get(n)||0)+e.a)}
+ return xHead('共同基金',esc(x.n))+`<section class="card fdT">${f.on?`${leftT(f.left)}<p class="mu">存入 ${money(f.i)}，付出 ${money(f.o)}${f.r?`，收回 ${money(f.r)}`:''}</p>`:'<p>大家一起存的錢放在這裡。先記下存了多少，之後用基金付的帳會自動扣掉。</p>'}${x.h?'':'<button type="button" class="big go" data-g="fd-new" style="margin-top:12px">存入基金</button>'}</section>`+
+ (W.size>1?`<section class="card"><div class="sh"><h2>每個人存了多少</h2></div>${[...W].sort((a,b)=>b[1]-a[1]).map(([n,a])=>`<div class="arow"><span>${esc(n)}</span><span>${money(r2(a))}</span></div>`).join('')}</section>`:'')+
+ (f.l.length?`<section class="card"><div class="sh"><h2>存入紀錄</h2></div>${f.l.map(e=>`<div class="arow mr"><span class="g1">${esc(fWho(e))}<small>${dl8(e.d)}</small></span><span>${money(e.a)}</span>${x.h||e.lk||e.ot&&!e.ow?'':xBtn('fd-ed" data-i="'+esc(e.id),'修改')}</div>`).join('')}</section>`:'')+
+ `<section class="card" style="margin-bottom:28px"><p class="mu">記帳時，在「我出多少」選「共同基金」，那一筆就由基金付，你出的算 0 元。存入的錢也不會算進你的個人支出。</p></section>`;
+};
+MY.push('fd');
+function editFund(x,e){
+ const L=(x.g?cloud.info(x.id)?.mem||[]:[{me:true,n:me().n}]).map(m=>({v:m.me?cloud.uid:m.u,n:m.n+(m.me?'（我）':'')})),cur=e?e.w||e.by||cloud.uid:cloud.uid;if(e&&!L.some(m=>m.v===cur))L.push({v:cur,n:fWho(e)});
+ dialog(e?'修改存入':'存入基金',`<label>金額（元）<input id="fa" inputmode="decimal" value="${esc(e?.a||'')}"></label><label ${L.length<2?'hidden':''}>誰存的<select id="fw">${L.map(m=>`<option value="${esc(m.v)}" ${m.v===cur?'selected':''}>${esc(m.n)}</option>`).join('')}</select></label><label>日期<input type="date" id="fd" value="${esc(e?.d||back(0))}"></label>`,
+  e?[['刪除',async()=>{const{id,sub,whole,...z}=e,m=e.d.slice(0,7);await putM(m,{e:{[id]:null},x:{[id]:{...z,del:Date.now()}}});setTimeout(()=>gSay('已刪除，7 天內可以到「設定、最近刪除」救回。'),0)},'del']]:[],async()=>{
+   const a=num($('fa').value),d=$('fd').value,b=badA(a);if(b)return b;if(!d)return'請選日期。';
+   const w=$('fw').value,by=e?.by||cloud.uid,{id=uid(),...z}=e||{},n={...z,d,t:'',n:FN,a:r2(a),c:'',k:'fund',sh:true,b:x.id,my:0,w:w===by?null:w,wn:e?.wn&&w===cur&&!e.w?e.wn:null,at:e?.at||Date.now()};
+   try{await putE(d.slice(0,7),{[id]:n});if(e&&e.d.slice(0,7)!==d.slice(0,7))await putE(e.d.slice(0,7),{[id]:null})}catch(q){return failMsg(q)}
+   setTimeout(()=>gSay(e?'已儲存。':`已存入 ${money(r2(a))} 元。`),0)},e?'儲存':'存入');
+ $('fa').focus();
+}
+function onF(b){if(!can())return;const x=gBook();if(!x)return;if(b.dataset.g==='fd-new')return editFund(x);const e=fundOf(x.id).l.find(q=>q.id===b.dataset.i);if(e)editFund(x,e)}
 /* 操作介紹：手繪圖，左右滑。圖由 guide/draw.mjs 產生 */
-const GV='037374ea',GD=[
+const GV='3ccb30b2',GD=[
  ['rec','記一筆帳','#DDF0EC',['打上項目和金額，再按「記下」。','分類會自動選好。不對就按一下換掉，下次會記得。','要記薪水，先按右上角的「支出」，換成「收入」。','記錯了？到「個人」的「明細」按那一筆，就能修改或刪除。']],
  ['scan','掃發票','#FBE4DC',['按輸入框旁邊的相機。','電子發票選「掃發票 QR Code」，一般收據選「用自己的 AI」。','把下面兩個 QR Code 都拍進去。發票壓平、拍近一點。','品項和金額會自動填好，看過沒問題再按「記下」。']],
  ['quick','常用按鈕','#FFF0CC',['按一下常用按鈕，確認金額，再按「記下」。','按「調整按鈕」，可以新增自己常買的東西。','按「排序」，再按住右邊的三條線上下拖。排好按「完成」。']],
  ['stat','看花了多少','#DDEAF7',['「個人」看自己的帳，「共同」看一起記的帳。','按箭頭換月份。按月份可以改看一整年，或自己選日期。','圓餅圖看錢花在哪一類。按右上角的圖示，可以換成直條圖。','按「明細」，看每一筆花了什麼。']],
  ['order','排序','#DDF0EC',['按「設定」，再按上面的「排序」。','先選「個人」或「共同」，兩邊分開排，不會互相影響。','按住右邊的三條線上下拖，放開就存好。|能排的有：上面的分頁、明細的排法、統計裡的順序。','圖表和歷史統計，按一下圖示就能選預設。深藍色的會先顯示。','排第一的會標「先顯示」，每次打開就先看到它。']],
- ['share','共同帳本','#E3F0D6',['到「設定」的「共同」，按帳本旁邊的「修改」。','填對方的 Gmail，按「送出邀請」，再把網址傳給他。','他用這個 Gmail 登入，按「加入」，就能一起記。','記帳時打開「加入共同」，選好帳本，大家都看得到這一筆。']],
+ ['share','共同帳本','#E3F0D6',['到「設定」的「共同」，按帳本旁邊的「修改」。','填對方的 Gmail，按「送出邀請」，再把網址傳給他。','他用這個 Gmail 登入，按「加入」，就能一起記。','記帳時打開「加入共同」，選好帳本，大家都看得到這一筆。','大家一起存的錢，「我出多少」選「共同基金」。按「共同」頁的「共同基金」可以存錢、看餘額；第一次存錢，從「設定、共同、修改」裡的「共同基金」開始。']],
  ['split','拆帳','#E9E4F6',['到「拆帳」按「新增活動」，填名稱和一起去的人。','誰買了什麼、多少錢，都按「記一筆採買」記進去。','網站會算好誰要給誰。收到錢後，按「確認收到」。','想一起記，就在「邀請朋友」產生代碼。朋友輸入後，你按「同意」。']],
  ['home','加到手機主畫面','#DCEEF2',['iPhone：用 Safari 打開網站，按「分享」。|沒看到的話，先按右下角的「⋯」。','往下滑，選「加入主畫面」，再按「加入」。','Android：用 Chrome 打開，按右上角三個點，選「加到主畫面」。|有些手機寫「新增至主畫面」，再選「安裝」。','以後按這個圖示打開，就像一般的 App。']],
  ['safe','備份和救援碼','#FFF0CC',['救援碼是備用鑰匙，抄下來收好，不要傳給別人。','按「設定」，就能再看救援碼，也能下載備份。','刪錯了？到「設定」的「最近刪除」，7 天內都能救回。']],
