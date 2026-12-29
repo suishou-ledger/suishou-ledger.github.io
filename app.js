@@ -443,14 +443,15 @@ const byNew=(a,b)=>a.d===b.d?b.at-a.at:a.d<b.d?1:-1;
 const inPer=(p,co)=>inRange(...range(p),co);
 const inRange=(a,b,co)=>{return all().filter(e=>e.d>=a&&e.d<=b&&(co?e.sh&&book(e.b).id===(bkW||curB().id):!e.sh||incl)).map(e=>co?e:mine(e)).filter(e=>e.a>0)};
 const sumK=(es,k)=>Math.round(es.filter(e=>e.k===k).reduce((s,e)=>s+e.a,0)*100)/100;
-const rowH=(e,sub)=>{const c=cat(e.c);return`<button class="row" data-id="${esc(e.id)}">${seal(c)}<span>${esc(e.n||c.n)}<small>${e.sh?`<span class="st">${esc(book(e.b).n)}</span>`:''}${e.sh&&(e.bn||e.by&&cloud.many(e.b))?`<span class="wb">${esc(whoN(e))} 記的</span>`:''}${sub}${e.f?'　共同基金付':e.whole?`　整筆 ${money(e.whole)}，我出 ${money(paid(e))}`:e.sh&&!e.ot&&!e.bn&&tab==='co'&&paid(e)!==e.a?`　我出 ${money(paid(e))}`:''}</small></span><span class="amt">${money(e.a)}</span></button>`};
+const rowH=(e,sub)=>{const c=cat(e.c);return`<button class="row" data-id="${esc(e.id)}">${seal(c)}<span>${esc(e.n||c.n)}<small>${e.sh?`<span class="st">${esc(book(e.b).n)}</span>`:''}${e.sh&&(e.bn||e.by&&cloud.many(e.b))?`<span class="wb">${esc(whoN(e))} 記的</span>`:''}${sub}${e.f?'　共同基金付':e.whole?`　整筆 ${money(e.whole)}，我出 ${money(paid(e))}`:e.sh&&!e.ot&&!e.bn&&tab==='co'&&paid(e)!==e.a?`　我出 ${money(paid(e))}`:''}</small></span>${sgnA(e)}</button>`};
 function drawOver(){
- const co=tab==='co',w=barK==='out'?'支出':'收入',es=inPer(per,co),o=sumK(es,'out'),n=sumK(es,'in'),tot=barK==='out'?o:n,ks=es.filter(e=>e.k===barK),td=back(0),[from,to]=range(per),now=from<=td&&td<=to;
- $('ovT').textContent=co?book(bkW||curB().id).n:(incl?'個人加共同':'個人')+w;$('bkC').hidden=$('bkV').hidden=!co||books().length<2;if(co){const v=bkW||curB().id;$('bkV').innerHTML=books().map(b=>`<option value="${esc(b.id)}" ${b.id===v?'selected':''}>${esc(b.n)}</option>`).join('')}$('ovK').textContent=w;$('ovK').dataset.k=barK;$('ovK').setAttribute('aria-label',`目前看${w}，按一下改看${barK==='out'?'收入':'支出'}`);
+ const co=tab==='co',w=KN[barK],es=inPer(per,co),o=sumK(es,'out'),n=sumK(es,'in'),tot=barK==='net'?r2(n-o):barK==='out'?o:n,ks=es.filter(e=>e.k===barK),td=back(0),[from,to]=range(per),now=from<=td&&td<=to;
+ $('ovT').textContent=co?book(bkW||curB().id).n:(incl?'個人加共同':'個人')+w;$('bkC').hidden=$('bkV').hidden=!co||books().length<2;if(co){const v=bkW||curB().id;$('bkV').innerHTML=books().map(b=>`<option value="${esc(b.id)}" ${b.id===v?'selected':''}>${esc(b.n)}</option>`).join('')}$('ovK').textContent=w;$('ovK').dataset.k=barK;$('ovK').setAttribute('aria-label',`目前看${w}，按一下改看${KN[KX[barK]]}`);
  {const y=td.slice(0,4),t=per.t==='y'?perName(per):perName(per).replace(y+' 年 ','').replaceAll(y+'/','');$('mNameT').textContent=t;$('mName').setAttribute('aria-label',perName(per)+'，按一下選日期')}$('mNext').disabled=to>=td;
  $('inc').hidden=co;$('inc').setAttribute('aria-checked',incl);
- $('sOut').textContent=money(tot);$('sOut').className=money(tot).length>9?'sm':'';
- $('sSub').textContent=co?`我出 ${money(Math.round(ks.reduce((s,e)=>s+paid(e),0)*100)/100)}`+(q=>q?`，共同基金${barK==='out'?'付':'收'} ${money(q)}`:'')(r2(ks.reduce((s,e)=>s+(e.f?e.a:0),0))):barK==='out'?n?`收入 ${money(n)}，${n>=o?'還剩':'超出'} ${money(Math.abs(n-o))}`:'':`支出 ${money(o)}，${n>=o?'還剩':'超出'} ${money(Math.abs(n-o))}`;
+ $('sOut').textContent=barK==='net'?nM(tot):money(tot);$('sOut').className=money(tot).length>9?'sm':'';
+ $('sSub').textContent=barK==='net'?es.length?`收入 ${money(n)}，支出 ${money(o)}${n<o?`，超出 ${money(r2(o-n))}`:''}`:'':co?`我出 ${money(Math.round(ks.reduce((s,e)=>s+paid(e),0)*100)/100)}`+(q=>q?`，共同基金${barK==='out'?'付':'收'} ${money(q)}`:'')(r2(ks.reduce((s,e)=>s+(e.f?e.a:0),0))):barK==='out'?n?`收入 ${money(n)}，${n>=o?'還剩':'超出'} ${money(Math.abs(n-o))}`:'':`支出 ${money(o)}，${n>=o?'還剩':'超出'} ${money(Math.abs(n-o))}`;
+ $('hS').style.display=$('hAmt').style.display=barK==='net'?'none':'';if(barK==='net')return drawNet(es,o,n,from,to,now,td,co);
  /* 圓餅圖 */
  const vw=vwOf(),vs=ks.flatMap(e=>expand(e,vw)),by={};vs.forEach(e=>by[e.c]=(by[e.c]||0)+e.a);
  if(filt&&!by[filt])filt=null;
@@ -513,6 +514,7 @@ const sd=d=>+d.slice(5,7)+'/'+ +d.slice(8);
 const span=(a,b)=>{const y=back(0).slice(0,4),f=d=>(d.slice(0,4)===y?'':d.slice(0,4)+'/')+sd(d);return a===b?f(a):f(a)+' 到 '+(a.slice(0,4)===b.slice(0,4)?sd(b):b.slice(0,4)+'/'+sd(b))};
 const short=v=>v>=1e6?money(Math.round(v/1e4))+'萬':money(Math.round(v));
 function drawHist(){
+ if(barK==='net')return netHist();
  const h={...hist(),amt:amOf()},co=tab==='co',vw=vwOf(),cs=cells(h),[a,b]=[cs[0].a,cs[cs.length-1].b],tt={};
  cs.forEach(c=>{c.by={};c.t=0});
  let k=0;
@@ -731,7 +733,7 @@ function bakIn(f){
 /* 暱稱和頭像顏色會真的存起來，其他欄位只是範例 */
 const me=()=>({n:cloud.name,c:3,...(set.me||{})}),one1=t=>globalThis.Intl?.Segmenter?[...new Intl.Segmenter().segment(t)][0]?.segment:[...t][0],ava=(sz,m=me())=>`<span class="seal" style="background:${COLORS[m.c]||COLORS[3]};${sz}">${esc((one1(m.n)||'我').toUpperCase())}</span>`;
 let accS=[],accC=3;
-const prof=(first)=>{const m=me();accC=m.c;return`<div class="top ahero"><div class="who"><span id="pA">${ava('')}</span><span><h1 style="margin:0">${first?'歡迎加入':'個人資料'}</h1><p style="margin:0">${first?'填好就能開始記帳':'${esc(cloud.email)}'}</p></span></div></div><section class="card"><div class="af" style="margin-top:0"><label for="pN" style="margin:0 0 4px">暱稱</label><input id="pN" maxlength="12" autocomplete="off" value="${esc(m.n)}"></div><div class="af"><span>頭像顏色</span><span class="sw" id="avC" style="display:flex">${COLORS.map((c,i)=>`<button type="button" data-n="${i}" style="background:${c}" aria-label="顏色 ${i+1}" aria-pressed="${i===m.c}"></button>`).join('')}</span></div><p id="pE" role="alert" style="color:var(--red);font-size:14px;margin-top:8px"></p><button class="big go" id="pS" data-first="${first?1:''}" style="margin-top:8px">${first?'開始記帳':'儲存'}</button></section>`};
+const prof=(first)=>{const m=me();accC=m.c;return`<div class="top ahero"><div class="who"><span id="pA">${ava('')}</span><span><h1 style="margin:0">${first?'歡迎加入':'個人資料'}</h1><p style="margin:0">${first?'填好就能開始記帳':esc(cloud.email)}</p></span></div></div><section class="card"><div class="af" style="margin-top:0"><label for="pN" style="margin:0 0 4px">暱稱</label><input id="pN" maxlength="12" autocomplete="off" value="${esc(m.n)}"></div><div class="af"><span>頭像顏色</span><span class="sw" id="avC" style="display:flex">${COLORS.map((c,i)=>`<button type="button" data-n="${i}" style="background:${c}" aria-label="顏色 ${i+1}" aria-pressed="${i===m.c}"></button>`).join('')}</span></div><p id="pE" role="alert" style="color:var(--red);font-size:14px;margin-top:8px"></p><button class="big go" id="pS" data-first="${first?1:''}" style="margin-top:8px">${first?'開始記帳':'儲存'}</button></section>`};
 function enter(){$('acc').close();show('main');toast('嗨 '+me().n+'，開始記帳吧')}
 async function savePro(first){
  const n=$('pN').value.trim();if(!n){$('pE').textContent='先填暱稱。';$('pN').focus();return}
@@ -780,7 +782,7 @@ on('kind','click',()=>{kind=$('kind').dataset.k==='out'?'in':'out';kindT=true;ch
 on('shB','click',()=>{share=!share;if(share)$('my').value=defV(formB());drawForm()});
 on('bk','change',()=>{bkF=$('bk').value;$('my').value=defV(formB());drawForm()});
 on('bkV','change',()=>{bkW=$('bkV').value;filt=null;lim=150;hSel=null;drawOver()});
-on('inc','click',()=>{incl=!incl;filt=null;drawOver()});on('ovK','click',()=>{barK=barK==='out'?'in':'out';filt=null;lim=150;theme();drawOver()});on('mName','click',askPer);
+on('inc','click',()=>{incl=!incl;filt=null;drawOver()});on('ovK','click',()=>{barK=KX[barK];filt=null;lim=150;theme();drawOver()});on('mName','click',askPer);
 $('dB').addEventListener('change',e=>{if(e.target.id==='fsh'&&$('fmyL'))$('fmyL').hidden=!e.target.checked;if(e.target.id==='fbk'||e.target.id==='fsh'&&e.target.checked&&$('fbk'))$('fmy').value=defV(book($('fbk').value));dlgEq()});
 $('dB').addEventListener('input',dlgEq);$('dB').addEventListener('click',()=>setTimeout(dlgEq,0));
 const isMy=e=>e.target.id==='my'||e.target.id==='fmy',reEq=()=>{eqOf($('my'),(p=>p.length===1?p[0].a:0)(parse($('txt').value)));dlgEq()};
@@ -1268,6 +1270,47 @@ function editFund(x,e){
  $('fa').focus();
 }
 function onF(b){if(!can())return;const x=gBook();if(!x)return;if(b.dataset.g==='fd-new')return editFund(x);const e=fundOf(x.id).l.find(q=>q.id===b.dataset.i);if(e)editFund(x,e)}
+/* 結餘：收入減支出。按鈕照「收入 → 支出 → 結餘」輪流換；下面三個分頁換成適合看相減結果的內容 */
+const KN={out:'支出',in:'收入',net:'結餘'},KX={in:'out',out:'net',net:'in'},CI='#2A78D6',CO='#EB6834';
+const nM=v=>(v<0?'−':'')+money(Math.abs(v)),nS=v=>(v<0?'−':v>0?'+':'')+money(Math.abs(v)),sgnA=e=>barK==='net'&&(tab==='me'||tab==='co')?`<span class="amt${e.k==='in'?' pos':''}">${nS(e.k==='in'?e.a:-e.a)}</span>`:`<span class="amt">${money(e.a)}</span>`;
+const netK=es=>r2(sumK(es,'in')-sumK(es,'out')),netNo=co=>`<p class="mu">${!monOK?'讀取中…':co?'這段期間還沒有共同的收入或支出。':'這段期間還沒有個人的收入或支出。'}</p>`;
+function drawNet(es,o,n,from,to,now,td,co){
+ const v=r2(n-o),vw=vwOf(),mx=Math.max(o,n,1),bar=(t,a,c)=>`<div class="nb"><span>${t}</span><b>${money(a)}</b></div><div class="nbb" aria-hidden="true"><i style="width:${a?Math.max(1.5,a/mx*100).toFixed(1):0}%;background:${c}"></i></div>`;
+ filt=null;$('pie').style.display=$('chB').style.display='none';
+ $('bars').innerHTML=es.length?`<div class="nbs">${bar('收入',n,CI)+bar('支出',o,CO)}</div>`:netNo(co);
+ /* 重點 */
+ if(!es.length)$('focB').innerHTML=netNo(co);else{
+  const n0=Math.max(1,days(now?td:to,from)+1),q=shift(per,-1),qr=range(q),qe=now?[qr[1],addD(qr[0],n0-1)].sort()[0]:qr[1],pe=inPer(q,co).filter(e=>e.d<=qe),cur=now?netK(es.filter(e=>e.d<=td)):v,df=r2(cur-netK(pe)),
+   nm={m:'上個月',y:'去年',c:'前一段'}[per.t]+(now&&per.t!=='c'?'同期':''),pc=n?Math.round(Math.abs(v)/n*100):0,M=netMon(co),kv=(l,b,s='')=>`<div class="kv"><span>${l}${s?`<small>${s}</small>`:''}</span><b>${b}</b></div>`;
+  $('focB').innerHTML=(!n?kv('存下收入的','還沒有收入'):v<0?kv('花的比收入多',(pc<1?'不到 1':pc)+'%'):kv('存下收入的',(v&&pc<1?'不到 1':pc)+'%'))+kv(`和${nm}比`,pe.length?df?(df>0?'多存 ':'少存 ')+money(Math.abs(df))+' 元':'一樣':'還沒有資料可比')+
+   (M.length?kv('平均每月結餘',nM(Math.round(M.reduce((s,x)=>s+x.v,0)/M.length))+' 元',`最近一年有記帳的 ${M.length} 個月，不含這個月`):kv('平均每月結餘','滿一個月後再算'))+
+   (M.length>1?(s=>kv('結餘最多',mN(s[0].m)+'，'+nM(s[0].v)+' 元')+kv('結餘最少',mN(s[s.length-1].m)+'，'+nM(s[s.length-1].v)+' 元'))([...M].sort((a,b)=>b.v-a.v)):'');
+ }
+ applyOrd();drawFund();
+ document.querySelectorAll('#view button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===vw));
+ for(const[t,p]of[['tP','pP'],['tF','pF'],['tD','pD']]){const o=$(t).dataset.p===pane;$(t).setAttribute('aria-selected',o);$(t).tabIndex=o?0:-1;$(p).hidden=!o}
+ if(pane==='p')drawHist();
+ /* 明細：收入和支出排在一起 */
+ $('lAll').hidden=true;const ls=es.flatMap(e=>expand(e,vw)).sort(byNew),gr=new Map,kc=vw==='c',S=e=>e.k==='in'?e.a:-e.a;
+ for(const e of ls){const g=kc?e.c:e.d;gr.has(g)?gr.get(g).push(e):gr.set(g,[e])}
+ const G=[...gr].map(([g,xs])=>[g,xs,r2(xs.reduce((s,e)=>s+S(e),0))]);if(kc)G.sort((a,b)=>(b[2]>0)-(a[2]>0)||Math.abs(b[2])-Math.abs(a[2]));
+ let left=lim,h='';
+ for(const[g,xs,t]of G){if(left<=0)break;const c=kc&&cat(g);
+  h+=`<div class="card"><div class="day"><b>${c?seal(c)+esc(c.n):(g===td?'今天，':'')+(g.slice(0,4)===td.slice(0,4)?'':g.slice(0,4)+'/')+dl8(g)}</b><span class="mu">${nS(t)}</span></div>${xs.slice(0,left).map(e=>rowH(e,(e.sub?esc(e.sub)+'　':'')+(c?dl8(e.d):esc(cat(e.c).n)+(e.t?'　'+esc(e.t):'')))).join('')}</div>`;left-=xs.length}
+ $('list').innerHTML=h+(ls.length>lim?`<div class="out"><button class="btn" id="more" style="width:100%;background:#fff">再看 150 筆</button></div>`:'')||`<div class="card">${netNo(co)}</div>`;
+}
+/* 最近一年、已經結束、而且有記帳的月份 */
+const mN=m=>(m.slice(0,4)===back(0).slice(0,4)?'':m.slice(0,4)+' 年 ')+ +m.slice(5)+' 月';
+function netMon(co){const l=[];let m=back(0).slice(0,7);for(let i=0;i<12;i++){m=shift({t:'m',v:m},-1).v;const es=inPer({t:'m',v:m},co);if(es.length)l.push({m,v:netK(es)})}return l}
+/* 歷史統計：每一格的收入、支出、結餘，新的在上面 */
+function netHist(){
+ const h=hist(),co=tab==='co',cs=cells(h),Y=back(0).slice(0,4),es=inRange(cs[0].a,cs[cs.length-1].b,co);
+ for(const c of cs)c.i=c.o=0;let k=0;for(const e of [...es].sort((x,y)=>x.d<y.d?-1:1)){while(e.d>cs[k].b)k++;cs[k][e.k==='in'?'i':'o']+=e.a}
+ document.querySelectorAll('#hU button').forEach(q=>q.setAttribute('aria-pressed',q.dataset.u===h.u));
+ $('hRT').textContent=(h.u==='c'?`每 ${h.n} ${h.nu==='w'?'週':'天'}，`:'')+span(...hRange(h));
+ const nm=c=>h.u==='y'?c.a.slice(0,4):h.u==='m'?mN(c.a.slice(0,7)):h.u==='d'?dl8(c.a):span(c.a,c.b),tr=(t,s,i,o,g='')=>`<tr${g}><th scope="row">${t}${s?`<small>${s}</small>`:''}</th><td>${money(r2(i))}</td><td>${money(r2(o))}</td><td class="${r2(i-o)<0?'neg':''}">${nM(r2(i-o))}</td></tr>`;
+ $('hD').innerHTML=`<table class="nt3"><thead><tr><th scope="col">${{d:'日期',w:'每週',m:'月份',y:'年份',c:'期間'}[h.u]}</th><th scope="col">收入</th><th scope="col">支出</th><th scope="col">結餘</th></tr></thead><tbody>${[...cs].reverse().map(c=>tr(nm(c),c.m,c.i,c.o)).join('')}</tbody><tfoot>${tr('合計','',cs.reduce((s,c)=>s+c.i,0),cs.reduce((s,c)=>s+c.o,0))}</tfoot></table>`;
+}
 /* 操作介紹：手繪圖，左右滑。圖由 guide/draw.mjs 產生 */
 const GV='1e8445f5',GD=[
  ['rec','記一筆帳','#DDF0EC',['打上項目和金額，再按「記下」。','分類會自動選好。不對就按一下換掉，下次會記得。','要記薪水，先按右上角的「支出」，換成「收入」。','記錯了？到「個人」的「明細」按那一筆，就能修改或刪除。']],
