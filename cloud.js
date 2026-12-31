@@ -193,7 +193,7 @@ function shared({uid,email,nick},db,b){
   /* 共同基金：存入的一筆，或是由基金付的帳 */
   if(d.k==='fund'){if(!(d.a>0&&d.a<1e10))return null;Object.assign(o,{k:'fund',n:'存入共同基金',c:'',my:0});if(/^[0-9a-f-]{36}$/i.test(d.w||''))o.w=d.w;else if(typeof d.wn==='string'&&d.wn)o.wn=str(d.wn,12);if(typeof d.bn==='string'&&d.bn)o.bn=str(d.bn,12);return o}
   if(d.f===1){o.f=1;o.my=0}
-  if(typeof d.iv==='string')o.iv=str(d.iv,20);if(typeof d.bn==='string'&&d.bn)o.bn=str(d.bn,12);
+  if(typeof d.iv==='string')o.iv=str(d.iv,40);if(typeof d.bn==='string'&&d.bn)o.bn=str(d.bn,12);
   if(Array.isArray(d.it)){const it=d.it.slice(0,300).filter(x=>isO(x)&&num(x.a)).map(x=>({n:str(x.n,60),a:x.a,c:str(x.c,40),...(x.m?{m:str(x.m,60)}:{})}));if(it.length)o.it=it}return o};
 
  /* 拆帳活動：名單、採買、已收到的錢 */
@@ -410,7 +410,7 @@ async function boot(){
  window.cloud={...sh.api,byeDone:async()=>{try{sessionStorage.setItem('ledger-bye','1')}catch{}await leave()},go,push,email:me.email,name:me.name,signOut:leave,file:()=>backup(db,me.uid),restore:async o=>{const r=await restore(db,me.uid,o);await sh.api.tidy().catch(()=>{});return r},
   code:async()=>{const c=db.all().get(b+'recovery')?.code;if(!c)return false;document.body.classList.add('locked');G.hidden=false;await showCode(c,false);G.hidden=true;G.innerHTML='';document.body.classList.remove('locked');return true}};
  navigator.storage?.persist?.().catch(()=>{});
- await script('app.js?v=c03c537790');G.hidden=true;G.innerHTML='';document.body.classList.remove('locked');
+ await script('app.js?v=71683147d4');G.hidden=true;G.innerHTML='';document.body.classList.remove('locked');
 }
 boot().catch(e=>{console.error(e);if(isNet(e))return offline();oops('沒有連上帳本，請確認網路後再試一次。',undefined,`${e?.message||e}${e?.code?' '+e.code:''}${e?.why?' '+(/"(?:reason|status)":"(\w+)"/.exec(e.why)?.[1]||''):''}`)});
 })();
