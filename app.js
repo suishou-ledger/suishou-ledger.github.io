@@ -183,7 +183,7 @@ async function readPhotos(files){
 收入分類：${JSON.stringify(catList('in'))}
 使用者改過的分類：${JSON.stringify(Object.fromEntries(Object.entries(set.rules||{}).filter(x=>x[1]).slice(-80)))}
 只回覆 JSON 陣列，每筆交易一個物件：
-{"n":"店名或項目，短一點","d":"YYYY-MM-DD，看不到就 null","k":"out 或 in","total":實際付款總額數字,"cur":"幣別代碼，如 TWD","c":"整筆的分類 id","items":[{"n":"品名","a":該品項實付小計數字,"c":"分類 id","m":"備註，沒有就空字串"}]}
+{"n":"店名或項目，短一點","d":"YYYY-MM-DD，看不到就 null",${ivR()?'"iv":"台灣統一發票號碼，2 個英文字母加 8 個數字，沒有或看不清楚就 null",':''}"k":"out 或 in","total":實際付款總額數字,"cur":"幣別代碼，如 TWD","c":"整筆的分類 id","items":[{"n":"品名","a":該品項實付小計數字,"c":"分類 id","m":"備註，沒有就空字串"}]}
 規則：同一張收據只算一筆，拍成多張也一樣。品名用收據上的字，太長就縮短，外文翻成繁體中文。a 是數量乘單價、扣掉該品項折扣後的實付小計。某個品項有打折（折扣行緊接在它下面，或註明是它的折扣）就直接算進 a，不要另列折扣，m 寫折扣內容和原價，例如原價 99 打 6 折、折扣 -40：a 是 59，m 是「6折，原價 99」。整張收據的折扣（滿額折、折價券）或看不出屬於哪一項的，才另列一項用負數。所有 a 加起來要等於 total。沒有品項明細就讓 items 是 []。稅額、找零、付款方式不是品項。看不清楚的數字不要猜：總額看不到就填 null。照片裡沒有任何交易就回覆 []。`,{images:files,signal:ctl.signal});
  }catch(e){if(e?.code!=='cancelled')toast(aiErr(e))}
  $('cam').disabled=false;$('read').hidden=true;
@@ -209,19 +209,57 @@ function draft(x){
  if(!(a>0)){a=it.length?total(it):null;if(a)w.push('沒讀到總額，先用品項加總。')}
  if(!a&&!it.length&&!n)return null;
  if(it.length&&a){const df=Math.round((a-total(it))*100)/100;if(df){it.push({n:df<0?'折扣或差額':'其他差額',a:df,c:mainCat(it)});w.push(`品項加起來和總額差 ${money(Math.abs(df))} 元，已補一項差額，請核對。`)}}
+ const iv=ivR()?ivN(x.iv):'',dup=iv&&all().find(e=>e.iv===iv);
+ if(dup)w.unshift(`這張發票已經記過了（${dl8(dup.d)} ${money(dup.a)} 元）。不用再記就按「略過」。`);else if(ivR()&&!iv&&/[0-9A-Za-z]/.test(String(x.iv??'')))w.push('發票號碼沒讀清楚，可以自己補。');
  const t=/^\d{4}-\d\d-\d\d$/.test(d)?toD(d):null;
  if(!t||iso(t)!==d||d>back(0)){d=back(0);w.push('沒讀到日期，先填今天。')}
  if(x.cur&&!/^(TWD|NTD?|NT\$)$/i.test(String(x.cur)))w.push(`看起來是外幣（${String(x.cur).slice(0,6)}），金額還沒換算成台幣。`);
- return{n,d,k,a:a||'',c:it.length?mainCat(it):pc(n,x.c),...(it.length>1?{it}:{}),w};
+ return{n,d,k,a:a||'',c:it.length?mainCat(it):pc(n,x.c),...(it.length>1?{it}:{}),...(iv?{iv}:{}),w};
 }
 function review(ds,i){
  const x=ds[i];if(!x)return;
  const next=()=>setTimeout(()=>review(ds,i+1),0),t=(x.ti||'照片讀到的內容')+(ds.length>1?`（第 ${i+1} 筆，共 ${ds.length} 筆）`:'');
  editor(t,x,'記下',[],async f=>{
-  const td=back(0),now=new Date(),id=uid(),e={d:f.d,t:f.d===td?p2(now.getHours())+':'+p2(now.getMinutes()):'',n:f.n,a:f.a,c:f.c,k:f.k,sh:f.sh,b:f.b,my:f.my,...(f.f?{f:1}:{}),at:Date.now(),...(f.it?{it:f.it.map(({i,...q})=>q)}:{}),...(x.iv?{iv:x.iv}:{})};
+  const td=back(0),now=new Date(),id=uid(),e={d:f.d,t:f.d===td?p2(now.getHours())+':'+p2(now.getMinutes()):'',n:f.n,a:f.a,c:f.c,k:f.k,sh:f.sh,b:f.b,my:f.my,...(f.f?{f:1}:{}),at:Date.now(),...(f.it?{it:f.it.map(({i,...q})=>q)}:{}),...(f.iv?{iv:f.iv}:{})};
   await putE(f.d.slice(0,7),{[id]:e});await teach(x,f);if(x.sid&&f.n&&f.n!==set.shops?.[x.sid]&&(f.it||f.n!==x.n))await saveS({shops:{[x.sid]:f.n}});
   toast(`記下 ${f.n||cat(f.c).n} ${money(f.a)} 元`,ds.length===1?[['復原',()=>putE(f.d.slice(0,7),{[id]:null}).then(()=>toast('已復原')).catch(z=>toast(failMsg(z)))]]:[]);
  },next,x.w.join(''));
+}
+
+/* 發票：號碼只存在自己的帳裡，對獎在裝置上算。獎號放在 prizes.js，每期開獎後更新 */
+const ivR=()=>set.ivR!==false,ivC=()=>ivR()&&set.ivC!==false;
+const ivN=v=>{const t=String(v??'').normalize('NFKC').toUpperCase().replace(/[^0-9A-Z]/g,'');return/^[A-Z]{2}\d{8}$/.test(t)?t:''},ivS=v=>v.slice(0,2)+'-'+v.slice(2);
+const ivP=d=>{const m=+d.slice(5,7);return d.slice(0,5)+p2(m-(m+1)%2)},ivPn=k=>`${+k.slice(0,4)-1911} 年 ${+k.slice(5)}-${+k.slice(5)+1} 月`;
+const ivDraw=k=>iso(new Date(+k.slice(0,4),+k.slice(5)+1,25)),PRZ=[[8,'頭獎',2e5],[7,'二獎',4e4],[6,'三獎',1e4],[5,'四獎',4000],[4,'五獎',1000],[3,'六獎',200]];
+function winOf(e){
+ if(!e.iv||!ivC())return null;const p=globalThis.LEDGER_PRIZES?.[ivP(e.d)],v=ivN(e.iv).slice(2);if(!p||!v)return null;
+ const w=(n,a)=>({n,a,from:p.from,to:p.to,old:back(0)>p.to});
+ if(v===p.s)return w('特別獎',1e7);if(v===p.g)return w('特獎',2e6);
+ for(const[l,n,a]of PRZ)if(p.h.some(h=>h.slice(-l)===v.slice(-l)))return w(n,a);
+ return(p.x||[]).includes(v.slice(-3))?w('增開六獎',200):null;
+}
+const winA=a=>a>=1e4?money(a/1e4)+' 萬元':money(a)+' 元',winT=e=>{const w=winOf(e);return w?`<span class="win${w.old?' old':''}">中獎 ${winA(w.a)}</span>`:''};
+const dS=d=>d.replace(/-/g,'/');
+function ivNote(e){
+ if(!e.iv||!ivC())return'';const w=winOf(e),k=ivP(e.d),P=globalThis.LEDGER_PRIZES;
+ if(w)return`<p class="winB${w.old?' old':''}"><b>中了${w.n}，${winA(w.a)}</b>${w.old?`領獎期限是 ${dS(w.to)}，已經過了。`:`${dS(w.from)} 到 ${dS(w.to)} 可以領。領獎前，請再核對一次發票。`}</p>`;
+ return`<p class="mu ivn">${!P?'還沒讀到獎號，請確認網路後再打開。':P[k]?`${ivPn(k)}已對獎，沒有中。`:back(0)<ivDraw(k)?`${ivPn(k)}的發票，${dS(ivDraw(k))} 開獎。`:k<Object.keys(P).sort()[0]?`${ivPn(k)}的獎號沒有收錄，不能對獎。`:`${ivPn(k)}的獎號還沒更新，晚點再看。`}</p>`;
+}
+/* 修改視窗裡的發票號碼。關掉記錄後，只有本來就有號碼的才會顯示 */
+const ivF=x=>x.k==='out'&&(ivR()||x.iv)?`<label>發票號碼<input id="fiv" maxlength="14" autocomplete="off" autocapitalize="characters" placeholder="例如 AB-12345678，沒有就空著" value="${esc(x.iv?ivS(x.iv):'')}"></label>${x.fresh?'':ivNote(x)}`:'';
+function readIv(x){const t=$('fiv')?.value.trim();if(t===undefined)return{};if(!t)return x.iv?{iv:null}:{};const v=ivN(t);return v?{iv:v}:{bad:'發票號碼要填 2 個英文字母加 8 個數字。'}}
+let ivAt=0;
+function loadPz(){
+ if(!ivC()||Date.now()-ivAt<36e5)return;ivAt=Date.now();const e=document.createElement('script');e.src='prizes.js?v='+Math.floor(Date.now()/36e5);
+ e.onload=()=>{e.remove();drawOver();drawIv()};e.onerror=()=>{e.remove();ivAt=0;drawIv()};document.head.append(e);
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&setOK)loadPz()});
+function drawIv(){
+ const a=ivR(),c=ivC(),k=Object.keys(globalThis.LEDGER_PRIZES||{}).sort().pop();
+ $('ivRs').checked=a;$('ivCs').checked=c;$('ivCs').disabled=!a;$('ivCl').classList.toggle('dis',!a);
+ $('ivRn').textContent=a?'掃發票或用 AI 讀收據時，一起記下號碼':'仍然可以掃描，只是不記發票號碼';
+ $('ivCn').textContent=!a?'要先打開上面的「記錄發票號碼」':c?'中獎的那一筆，會在「一張一筆」標出來':'不對獎，記過的號碼都還在';
+ $('ivI').hidden=!c;if(c)$('ivT').textContent=k?`已更新到 ${ivPn(k)}。下一次是 ${dS(ivDraw(ivP(addD(k+'-28',40))))} 開獎。`:'還沒讀到獎號，請確認網路後再打開。';
 }
 
 /* 圖片的三種讀法 */
@@ -235,7 +273,7 @@ function pickSrc(){
 /* 用自己的 AI：指令和回覆的格式要對得上 */
 const promptT=()=>`請讀我傳的收據照片，只回覆下面的格式，放在一個程式碼區塊裡，不要其他文字：
 
-日期|店名|總額
+日期|店名|總額${ivR()?'|發票號碼':''}
 品名|金額|分類|備註
 品名|金額|分類|備註
 
@@ -244,7 +282,7 @@ const promptT=()=>`請讀我傳的收據照片，只回覆下面的格式，放�
 - 金額只寫數字，是數量乘單價、扣掉該品項折扣後的實付小計。
 - 某個品項有打折時，直接算進它的金額，不要另列折扣，備註寫折扣和原價。例如原價 99、6 折、折扣 -40，就寫：法式千層|59|餐飲|6折，原價 99
 - 整張收據的折扣，或看不出屬於哪一項的，才另列一行，金額用負數。
-- 沒有備註就留空。所有金額加起來要等於總額。
+${ivR()?'- 發票號碼是 2 個英文字母加 8 個數字，例如 AB-12345678。沒有發票號碼，或有任何一個字看不清楚，就寫 ?，不要猜。\n':''}- 沒有備註就留空。所有金額加起來要等於總額。
 - 分類只能用：${cats('out').filter(c=>!c.h).map(c=>c.n).join('、')}
 - 看不清楚的寫 ?，不要猜。
 - 同一張收據只列一次；有好幾張收據時，中間空一行。`;
@@ -258,8 +296,8 @@ function fromAI(t){
  const out=[];let cur=null;const C=cats('out');
  for(let l of t.replace(/｜/g,'|').split(/\n/)){
   l=l.trim().replace(/^\|/,'').replace(/\|$/,'').replace(/\*\*/g,'');const f=l.split(l.includes('|')?'|':'\t').map(x=>x.trim());if(f.length<2||/^[-:\s]*$/.test(f.join('')))continue;
-  const m=f[0].match(/^(\d{3,4})[-\/.年](\d{1,2})[-\/.月](\d{1,2})日?$/),q=/^[?？]?$/.test(f[0])&&f.length===3&&(num(f[2].replace(/[^\d.,-]/g,''))!==null)&&!C.some(c=>c.n===f[2]);
-  if(m||q){cur={d:m?`${+m[1]<1911?+m[1]+1911:m[1]}-${p2(m[2])}-${p2(m[3])}`:null,n:/^[?？]$/.test(f[1])?'':f[1],k:'out',total:num((f[2]||'').replace(/[^\d.,-]/g,'')),items:[],bad:[]};out.push(cur);continue}
+  const m=f[0].match(/^(\d{3,4})[-\/.年](\d{1,2})[-\/.月](\d{1,2})日?$/),q=/^[?？]?$/.test(f[0])&&(f.length===3||f.length===4&&(ivN(f[3])||/^[?？]?$/.test(f[3])))&&(num(f[2].replace(/[^\d.,-]/g,''))!==null)&&!C.some(c=>c.n===f[2]);
+  if(m||q){cur={d:m?`${+m[1]<1911?+m[1]+1911:m[1]}-${p2(m[2])}-${p2(m[3])}`:null,n:/^[?？]$/.test(f[1])?'':f[1],k:'out',total:num((f[2]||'').replace(/[^\d.,-]/g,'')),iv:f[3],items:[],bad:[]};out.push(cur);continue}
   if(!cur||f[0]==='品名'||f[0]==='日期')continue;
   const a=num(f[1].replace(/[^\d.,-]/g,'')),n=f[0].replace(/^[?？]$/,'未命名');
   if(a===null)cur.bad.push(n);else cur.items.push({n,a,c:C.find(c=>c.n===f[2])?.id,m:/^[-?？無]?$/.test(f[3]||'')?'':f[3]});
@@ -338,7 +376,7 @@ async function readQR(files){
   if(miss>0)w.push(`這張發票有 ${x.all} 項，QR Code 只讀到 ${x.items.length} 項${x.noR?'（右邊那個沒拍到）':''}，總額是對的。`);
   else if(w.length<y.w.length){const z=y.it?.[y.it.length-1];if(z?.n==='折扣或差額'){z.n='折扣';z.c=mainCat(y.it.slice(0,-1))}else w.push('品項加起來和總額不同，已補一項差額。')}
   if(!n&&x.sid!=='00000000')w.push(`第一次看到這家店（統編 ${x.sid}），填上店名，下次會自動帶出。`);
-  return Object.assign(y,{w,iv:x.iv,sid:x.sid,ti:'發票讀到的內容'});
+  return Object.assign(y,{w,...(ivR()?{iv:x.iv}:{}),sid:x.sid,ti:'發票讀到的內容'});
  }).filter(Boolean);
  if(ds.length){startReview(ds);if(fail+half)toast(`有 ${fail+half} 張沒讀到，請重拍那幾張`);return}
  dialog('沒有讀到發票',`<p class="mu">${half?'右邊的 QR Code 讀到了，左邊那個讀不清楚。請把發票壓平、拍近一點，兩個都要拍到。':'請拍近一點，讓兩個 QR Code 都在畫面裡，不要反光或模糊。'}</p><p class="mu">手寫收據、信用卡簽單沒有發票 QR Code，可以改用自己的 AI。</p>`,[['改用自己的 AI',async()=>{setTimeout(myAI,0)}]],async()=>{$('qfile').click()},'再拍一次');
@@ -479,7 +517,7 @@ function drawOver(){
  for(const e of vw==='c'?[...ls].sort((a,b)=>by[b.c]-by[a.c]||(a.c<b.c?-1:a.c>b.c?1:0)||byNew(a,b)):ls){const g=vw==='c'?e.c:e.d;gr.has(g)?gr.get(g).push(e):gr.set(g,[e])}
  let left=lim,h='';
  for(const[g,xs]of gr){if(left<=0)break;const c=vw==='c'&&cat(g);
-  h+=`<div class="card"><div class="day"><b>${c?seal(c)+esc(c.n):(g===td?'今天，':'')+(g.slice(0,4)===td.slice(0,4)?'':g.slice(0,4)+'/')+dl8(g)}</b><span class="mu">${money(total(xs))}</span></div>${xs.slice(0,left).map(e=>rowH(e,(e.sub?esc(e.sub)+'　':'')+(c?dl8(e.d):esc(cat(e.c).n)+(e.t?'　'+esc(e.t):'')))).join('')}</div>`;left-=xs.length}
+  h+=`<div class="card"><div class="day"><b>${c?seal(c)+esc(c.n):(g===td?'今天，':'')+(g.slice(0,4)===td.slice(0,4)?'':g.slice(0,4)+'/')+dl8(g)}</b><span class="mu">${money(total(xs))}</span></div>${xs.slice(0,left).map(e=>rowH(e,(vw==='r'?winT(e):'')+(e.sub?esc(e.sub)+'　':'')+(c?dl8(e.d):esc(cat(e.c).n)+(e.t?'　'+esc(e.t):'')))).join('')}</div>`;left-=xs.length}
  $('list').innerHTML=h+(ls.length>lim?`<div class="out"><button class="btn" id="more" style="width:100%;background:#fff">再看 150 筆</button></div>`:'')||`<div class="card">${none}</div>`;
 }
 /* 長條圖：和圓餅圖同一份資料，每類一根，由多到少 */
@@ -565,7 +603,7 @@ let sorting=null,drag=null;
 let setP='a',setQ='own';
 function drawSet(){
  if(drag)return;
- for(const p of'abcqoe'){const o=p===setP;$('sT-'+p).setAttribute('aria-selected',o);$('sT-'+p).tabIndex=o?0:-1;$('sP-'+p).hidden=!o}
+ for(const p of'abcqoie'){const o=p===setP;$('sT-'+p).setAttribute('aria-selected',o);$('sT-'+p).tabIndex=o?0:-1;$('sP-'+p).hidden=!o}
  document.querySelectorAll('#qU button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===setQ));$('qOwn').hidden=setQ!=='own';$('qMem').hidden=setQ!=='mem';
  const hasK=setP==='c'||setP==='q'&&setQ==='own';$('setK').hidden=!hasK;$('setK').textContent=catK==='out'?'支出':'收入';$('setK').dataset.k=catK;$('setK').setAttribute('aria-label',`目前設定${catK==='out'?'支出':'收入'}，按一下改成${catK==='out'?'收入':'支出'}`);
  theme();
@@ -577,7 +615,7 @@ function drawSet(){
   +C('說明',R('gd','操作介紹','看圖學')+`<a class="arow" href="privacy.html"><span>隱私說明</span><span>查看</span></a>`)
   +(cloud.admin()?C('管理者',R('ad','管理使用者',cloud.asks()?cloud.asks()+' 個申請':'查看')+R('hl','資料庫備份和用量',hlBad()||'查看')):'')
   +`<section class="card lo">${R('out','登出')}${R('del','<span style="color:var(--red)">刪除帳號</span>')}</section>`})();
- $('tint').checked=!!set.tint;drawFu();
+ $('tint').checked=!!set.tint;drawFu();drawIv();
  const cs=cats(catK);
  const srt=(l,n)=>{const b=$(l==='cats'?'cSort':'qSort'),o=sorting===l;b.textContent=o?'完成':'排序';b.classList.toggle('go',o);b.hidden=n<2;$(l==='cats'?'cAdd':'qAdd').hidden=o};
  const grip=n=>`<button class="grip" aria-label="按住上下拖曳${esc(n)}，也可以用上下鍵移動"><svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 8h14M5 12h14M5 16h14"/></svg></button>`;
@@ -633,13 +671,13 @@ const badA=a=>!(a>0&&a<1e10)&&'金額要填大於 0 的數字。';
 /* 共通明細視窗：照片讀到的內容、有品項的收據 */
 function editor(title,x,okT,acts,save,after,warn=''){
  const it=x.it;
- dialog(title,(warn?`<p class="warn">${esc(warn)}</p>`:'')+(it?`<label>店名或項目<input id="fn" maxlength="60" value="${esc(x.n)}"></label>`:itemF(x))+`<label>日期<input type="date" id="fd" value="${esc(x.d)}"></label>`+shF(x)+
+ dialog(title,(warn?`<p class="warn">${esc(warn)}</p>`:'')+(it?`<label>店名或項目<input id="fn" maxlength="60" value="${esc(x.n)}"></label>`:itemF(x))+`<label>日期<input type="date" id="fd" value="${esc(x.d)}"></label>`+ivF(x)+shF(x)+
   (it?`<p class="tot"><span>合計</span><b id="rt"></b></p><label>品項</label><div id="ris">${it.map((q,i)=>`<div class="ri" data-i="${i}"><input class="rn" aria-label="品名" maxlength="60" value="${esc(q.n)}"><input class="ra" aria-label="金額" inputmode="text" value="${esc(q.a)}"><select class="rc" aria-label="分類">${copts(x.k,q.c)}</select><button type="button">刪除</button><input class="rm" aria-label="備註" maxlength="60" placeholder="備註，例如 6折，原價 99" value="${esc(q.m||'')}" ${q.m?'':'hidden'}><button type="button" class="lnk ma" ${q.m?'hidden':''}>加備註</button></div>`).join('')}</div>`:''),
   acts,async()=>{
    const d=$('fd').value;if(!d)return'請選日期。';let f;
    if(it){const l=rows();if(!l.length)return'至少要留一個品項。';if(l.some(q=>q.a===null))return'有品項的金額不是數字。';const a=total(l);if(a<=0)return'合計要大於 0。';f={n:$('fn').value.trim(),k:x.k,a,c:mainCat(l),it:l,...readSh(a)}}
    else{f=readF();const b=badA(f.a);if(b)return b}
-   if(f.bad)return f.bad;return save({...noBad(f),d});
+   const v=readIv(x);if(f.bad||v.bad)return f.bad||v.bad;return save({...noBad(f),...v,d});
   },okT,after?'略過':'取消',after);
  if(!it)return bindK();
  const rows=()=>[...$('ris').children].map(q=>({i:+q.dataset.i,n:q.querySelector('.rn').value.trim()||'未命名',a:num(q.querySelector('.ra').value),c:q.querySelector('.rc').value,...(q.querySelector('.rm').value.trim()?{m:q.querySelector('.rm').value.trim()}:{})}));
@@ -654,11 +692,11 @@ function editEntry(e){
   const n=await teach(e,f),{id,sub,...x}=e,y={...x,...f};if(f.d!==e.d)y.t='';
   await putE(f.d.slice(0,7),{[id]:y});if(f.d.slice(0,7)!==e.d.slice(0,7))await putE(e.d.slice(0,7),{[id]:null});
   toast(n?'已儲存，改過的分類下次會照著分':'已儲存',[un(y,n?ru:[])])});
- dialog('修改這筆',itemF(e)+`<label>日期<input type="date" id="fd" value="${esc(e.d)}"></label>`+shF(e),[
+ dialog('修改這筆',itemF(e)+`<label>日期<input type="date" id="fd" value="${esc(e.d)}"></label>`+ivF(e)+shF(e),[
   ['刪除',()=>drop(e),'del'],
   ['加到常用',async()=>{const f=noBad(readF()),b=badA(f.a);if(b)return b;if(!f.n)return'先填項目名稱。';await putS(qSave([...quicks(),{...f,id:uid()}]));toast('已加到常用')}]],
-  async()=>{const f=readF(),b=badA(f.a)||f.bad,d=$('fd').value;if(b)return b;if(!d)return'請選日期。';
-   const{id,...x}=e,n={...x,...noBad(f),d};if(d!==e.d)n.t='';
+  async()=>{const v=readIv(e),f=readF(),b=badA(f.a)||f.bad||v.bad,d=$('fd').value;if(b)return b;if(!d)return'請選日期。';
+   const{id,...x}=e,n={...x,...noBad(f),...v,d};if(d!==e.d)n.t='';
    await putE(d.slice(0,7),{[id]:n});if(d.slice(0,7)!==e.d.slice(0,7))await putE(e.d.slice(0,7),{[id]:null});
    const u0=unEdit(e,n,[]),u1=unEdit(e,n,[norm(f.n)]),l=f.c!==e.c&&await learn(f.n,f.c);toast(l?`已儲存。以後「${f.n}」會記成${cat(f.c).n}`:'已儲存',[l?u1:u0])});
  bindK();
@@ -850,7 +888,7 @@ on('books','change',async e=>{
 on('books','click',async e=>{const b=pickB(e,'button');if(!b||!can())return;if(b.dataset.e)return openBk(books().find(x=>x.id===b.dataset.e));bkW=null;bkF=null;const u=b.dataset.u;if(await saveS({book:u,...(book(u).o===false?{books:books().map(x=>x.id===u?{...x,o:true}:x)}:{})}))toast('現在會記到'+book(b.dataset.u).n)});
 const goSet=(p,q='own')=>{sorting=null;setP=p;setQ=q;drawSet();scrollTo(0,0)};
 on('stabs','click',e=>{const b=pickB(e,'button');if(b)goSet(b.dataset.p)});
-on('stabs','keydown',e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(!d)return;goSet('abcqoe'[('abcqoe'.indexOf(setP)+d+6)%6]);$('stabs').querySelector('[aria-selected=true]').focus()});
+on('stabs','keydown',e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(!d)return;goSet('abcqoie'[('abcqoie'.indexOf(setP)+d+7)%7]);$('stabs').querySelector('[aria-selected=true]').focus()});
 on('qU','click',e=>{const b=pickB(e,'button');if(b)goSet('q',b.dataset.v)});
 on('setK','click',()=>{sorting=null;catK=quickK=catK==='out'?'in':'out';drawSet()});
 on('cats','click',e=>{const b=pickB(e,'[data-o=ed]');if(b&&can())editCat(cats(catK).find(c=>c.id===b.dataset.id))});
@@ -1063,7 +1101,7 @@ on('sP-b','click',async e=>{const b=pickB(e,'[data-h]');if(!b||!can())return;con
 cloud.on(()=>{if(!setOK)return;drawShare();gDraw()});
 /* 別人記的帳：一般成員只能看 */
 function seeEntry(e){
- dialog(e.n||cat(e.c).n,`<div class="arow"><span>金額</span><span>${money(e.a)} 元</span></div><div class="arow"><span>日期</span><span>${dl8(e.d)}${e.t?' '+esc(e.t):''}</span></div><div class="arow"><span>分類</span><span>${esc(cat(e.c).n)}</span></div><div class="arow"><span>帳本</span><span>${esc(book(e.b).n)}</span></div><div class="arow"><span>記的人</span><span>${esc(whoN(e))}</span></div>${e.f?'<div class="arow"><span>付款</span><span>共同基金</span></div>':''}${(e.it||[]).map(q=>`<div class="arow"><span>${esc(q.n)}${q.m?`<br><span class="mu">${esc(q.m)}</span>`:''}</span><span>${money(q.a)}</span></div>`).join('')}<p class="mu" style="margin-top:10px">${e.lk?'這本帳已封存，不能修改。':'只有記這筆的人和建立者可以修改。'}</p>`,[],async()=>{},'知道了');$('dA').querySelector('[data-x]').hidden=true;
+ dialog(e.n||cat(e.c).n,`<div class="arow"><span>金額</span><span>${money(e.a)} 元</span></div><div class="arow"><span>日期</span><span>${dl8(e.d)}${e.t?' '+esc(e.t):''}</span></div><div class="arow"><span>分類</span><span>${esc(cat(e.c).n)}</span></div><div class="arow"><span>帳本</span><span>${esc(book(e.b).n)}</span></div><div class="arow"><span>記的人</span><span>${esc(whoN(e))}</span></div>${e.iv?`<div class="arow"><span>發票號碼</span><span>${esc(ivS(e.iv))}</span></div>${ivNote(e)}`:''}${e.f?'<div class="arow"><span>付款</span><span>共同基金</span></div>':''}${(e.it||[]).map(q=>`<div class="arow"><span>${esc(q.n)}${q.m?`<br><span class="mu">${esc(q.m)}</span>`:''}</span><span>${money(q.a)}</span></div>`).join('')}<p class="mu" style="margin-top:10px">${e.lk?'這本帳已封存，不能修改。':'只有記這筆的人和建立者可以修改。'}</p>`,[],async()=>{},'知道了');$('dA').querySelector('[data-x]').hidden=true;
 }
 /* 拆帳：自己用的活動存在個人帳；邀請朋友後變成一起記的活動，資料由 cloud.split 處理 */
 let evP={},gS=null,spA='',spN=0;const spSeen=new Set,CODE=/^[2-9A-HJ-NP-Z]{4}$/;let spW=[];
@@ -1249,6 +1287,7 @@ function drawFu(){
  if(o&&!h)q.add(new Option(FD));if(!o){h?.remove();if($('my').value===FD)$('my').value=defV(formB())}
 }
 on('fuS','change',async()=>{const v=$('fuS').checked;if(!can()){$('fuS').checked=!v;return}try{await putS({fu:v});if(share)$('my').value=defV(formB());draw();toast(v?'共同基金已打開':'共同基金已關掉，紀錄都還在')}catch(e){$('fuS').checked=!v;toast(failMsg(e))}});
+for(const[i,k,t]of[['ivRs','ivR',['會記下發票號碼','不再記發票號碼，記過的都還在']],['ivCs','ivC',['自動對獎已打開','自動對獎已關掉']]])on(i,'change',async()=>{const v=$(i).checked;if(!can()){$(i).checked=!v;return}try{await putS({[k]:v});loadPz();draw();toast(t[v?0:1])}catch(e){$(i).checked=!v;toast(failMsg(e))}});
 on('fdC','click',()=>{gB=bkW||curB().id;gGo('fd')});
 ACC.fd=()=>{
  const x=gBook();if(!x)return xHead('共同基金','這本帳已經不在你的清單裡。');
@@ -1296,7 +1335,7 @@ function drawNet(es,o,n,from,to,now,td,co){
  const G=[...gr].map(([g,xs])=>[g,xs,r2(xs.reduce((s,e)=>s+S(e),0))]);if(kc)G.sort((a,b)=>(b[2]>0)-(a[2]>0)||Math.abs(b[2])-Math.abs(a[2]));
  let left=lim,h='';
  for(const[g,xs,t]of G){if(left<=0)break;const c=kc&&cat(g);
-  h+=`<div class="card"><div class="day"><b>${c?seal(c)+esc(c.n):(g===td?'今天，':'')+(g.slice(0,4)===td.slice(0,4)?'':g.slice(0,4)+'/')+dl8(g)}</b><span class="mu">${nS(t)}</span></div>${xs.slice(0,left).map(e=>rowH(e,(e.sub?esc(e.sub)+'　':'')+(c?dl8(e.d):esc(cat(e.c).n)+(e.t?'　'+esc(e.t):'')))).join('')}</div>`;left-=xs.length}
+  h+=`<div class="card"><div class="day"><b>${c?seal(c)+esc(c.n):(g===td?'今天，':'')+(g.slice(0,4)===td.slice(0,4)?'':g.slice(0,4)+'/')+dl8(g)}</b><span class="mu">${nS(t)}</span></div>${xs.slice(0,left).map(e=>rowH(e,(vw==='r'?winT(e):'')+(e.sub?esc(e.sub)+'　':'')+(c?dl8(e.d):esc(cat(e.c).n)+(e.t?'　'+esc(e.t):'')))).join('')}</div>`;left-=xs.length}
  $('list').innerHTML=h+(ls.length>lim?`<div class="out"><button class="btn" id="more" style="width:100%;background:#fff">再看 150 筆</button></div>`:'')||`<div class="card">${netNo(co)}</div>`;
 }
 /* 最近一年、已經結束、而且有記帳的月份 */
@@ -1312,9 +1351,10 @@ function netHist(){
  $('hD').innerHTML=`<table class="nt3"><thead><tr><th scope="col">${{d:'日期',w:'每週',m:'月份',y:'年份',c:'期間'}[h.u]}</th><th scope="col">收入</th><th scope="col">支出</th><th scope="col">結餘</th></tr></thead><tbody>${[...cs].reverse().map(c=>tr(nm(c),c.m,c.i,c.o)).join('')}</tbody><tfoot>${tr('合計','',cs.reduce((s,c)=>s+c.i,0),cs.reduce((s,c)=>s+c.o,0))}</tfoot></table>`;
 }
 /* 操作介紹：手繪圖，左右滑。圖由 guide/draw.mjs 產生 */
-const GV='1e8445f5',GD=[
+const GV='0b77fa50',GD=[
  ['rec','記一筆帳','#DDF0EC',['打上項目和金額，再按「記下」。','分類會自動選好。不對就按一下換掉，下次會記得。','要記薪水，先按右上角的「支出」，換成「收入」。','記錯了？到「個人」的「明細」按那一筆，就能修改或刪除。']],
- ['scan','掃發票','#FBE4DC',['按輸入框旁邊的相機。','電子發票選「掃發票 QR Code」，一般收據選「用自己的 AI」。','把下面兩個 QR Code 都拍進去。發票壓平、拍近一點。','品項和金額會自動填好，看過沒問題再按「記下」。']],
+ ['scan','掃發票','#FBE4DC',['按輸入框旁邊的相機。','電子發票選「掃發票 QR Code」，一般收據選「用自己的 AI」。','把下面兩個 QR Code 都拍進去。發票壓平、拍近一點。','品項、金額和發票號碼會自動填好，看過沒問題再按「記下」。']],
+ ['inv','發票對獎','#FFF0CC',['掃發票時，會一起記下發票號碼。|用自己的 AI 讀收據也可以，記得重新複製一次指令。','單數月 25 日開獎，獎號會自動更新，不用自己對。','中獎了，「明細」的「一張一筆」會標出來。','按那一筆，就能看發票號碼、中什麼獎、什麼時候可以領。|號碼不對，也在這裡改。','不想用，就到「設定」的「發票」關掉。|雲端發票專屬獎不會對，請用財政部的「統一發票兌獎」App 查。']],
  ['quick','常用按鈕','#FFF0CC',['按一下常用按鈕，確認金額，再按「記下」。','按「調整按鈕」，可以新增自己常買的東西。','按「排序」，再按住右邊的三條線上下拖。排好按「完成」。']],
  ['stat','看花了多少','#DDEAF7',['「個人」看自己的帳，「共同」看一起記的帳。','按箭頭換月份。按月份可以改看一整年，或自己選日期。','圓餅圖看錢花在哪一類。按右上角的圖示，可以換成直條圖。','按「明細」，看每一筆花了什麼。']],
  ['order','排序','#DDF0EC',['按「設定」，再按上面的「排序」。','先選「個人」或「共同」，兩邊分開排，不會互相影響。','按住右邊的三條線上下拖，放開就存好。|能排的有：上面的分頁、明細的排法、統計裡的順序。','圖表和歷史統計，按一下圖示就能選預設。深藍色的會先顯示。','排第一的會標「先顯示」，每次打開就先看到它。']],
@@ -1342,7 +1382,7 @@ gdC.innerHTML=`<img alt="" width="148" height="100"><div><h2>第一次用嗎？<
 $('guess').closest('.sec').before(gdC);
 gdC.onclick=e=>{const b=e.target.closest('button');if(!b||!can())return;gdC.hidden=true;saveS({gd:1});if('o'in b.dataset){accS=[];goAcc('gd')}};
 function drawGd(){const v=!set.gd&&monOK&&all().length<10;gdC.hidden=!v;if(v&&!gdC.firstChild.src)gdC.firstChild.src=gdP('c-hello');if($('hmC'))$('hmC').hidden=v}
-const gdW=setInterval(()=>{if(setOK&&monOK){clearInterval(gdW);drawGd()}},200);
+const gdW=setInterval(()=>{if(setOK&&monOK){clearInterval(gdW);drawGd();loadPz()}},200);
 function start(d){if(d?.t){$('txt').value=d.t;kind=d.k||'out';kindT=!!d.q;share=!!d.s;chosen=d.c||null}draw();connect();wake()}
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>({t:$('txt').value,k:kind,c:chosen,q:kindT,s:share}));

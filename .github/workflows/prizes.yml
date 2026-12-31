@@ -1,0 +1,34 @@
+name: 更新發票獎號
+on:
+  schedule:
+    # 開獎日（單數月 25 日）下午與晚上，台灣時間 14:17、16:17、19:17、22:17
+    - cron: '17 6,8,11,14 25 1,3,5,7,9,11 *'
+    # 沒抓到的話，之後幾天再試
+    - cron: '17 2,10 26-30 1,3,5,7,9,11 *'
+    # 每月檢查一次，也讓 GitHub 不會因為太久沒動靜就停掉排程
+    - cron: '17 2 10 * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency: prizes
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - id: get
+        run: python3 tools/prizes.py --check
+      - if: always() && steps.get.outcome != 'skipped'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git diff --quiet -- prizes.js && exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add prizes.js
+          git commit -m '更新發票獎號'
+          git pull --rebase -q
+          git push
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" || true
